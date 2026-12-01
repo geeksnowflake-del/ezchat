@@ -7,6 +7,7 @@ import 'package:ezchat_client/pages/login_page.dart';
 import 'package:ezchat_client/pages/settings_page.dart';
 import 'package:ezchat_client/providers/app_provider.dart';
 import 'package:ezchat_client/services/api_client.dart';
+import 'package:ezchat_client/services/app_updater.dart';
 import 'package:ezchat_client/services/notification/platform_notifier.dart';
 import 'package:ezchat_client/services/ws_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -177,5 +178,27 @@ void main() {
 
     expect(find.text('开启提醒权限，不错过重要消息'), findsOneWidget);
     expect(find.text('还有 2 项提醒权限未开启，可能错过紧急消息'), findsOneWidget);
+  });
+
+  test('AppUpdater 镜像加速前缀与 version.json 解析正确', () {
+    expect(
+      AppUpdater.applyMirrorPrefix('https://github.com/a/b.apk', ''),
+      'https://github.com/a/b.apk',
+    );
+    expect(
+      AppUpdater.applyMirrorPrefix(
+        'https://github.com/a/b.apk',
+        'https://gh-proxy.com',
+      ),
+      'https://gh-proxy.com/https://github.com/a/b.apk',
+    );
+    final info = RemoteReleaseInfo.fromJson({
+      'build_number': 12,
+      'version_name': '1.0.12',
+      'apk_url': 'https://github.com/a/b.apk',
+      'notes': '新版更新',
+    });
+    expect(info.buildNumber, 12);
+    expect(info.versionName, '1.0.12');
   });
 }

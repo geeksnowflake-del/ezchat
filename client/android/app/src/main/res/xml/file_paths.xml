@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- 允许内置更新下载器通过安全 FileProvider 共享刚下载的新版 APK 给系统安装器 -->
+    <cache-path name="updates_cache" path="." />
+    <external-cache-path name="updates_ext_cache" path="." />
+</paths>

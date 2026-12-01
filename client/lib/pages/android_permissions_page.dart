@@ -94,6 +94,24 @@ class _AndroidPermissionsPageState extends State<AndroidPermissionsPage>
                   onTap: () => _request('full_screen_intent'),
                 ),
                 const SizedBox(height: 12),
+                FilledButton.tonalIcon(
+                  onPressed: () async {
+                    await context.read<AppProvider>().notifier.showAlert(
+                          const AlertEvent(
+                            senderId: 0,
+                            senderName: '重要消息测试',
+                            level: 'important',
+                            originalLevel: 'important',
+                            reason: '测试重要通知响铃与震动',
+                            preview: '如果你听到了提示音并看到顶部弹窗，说明重要通知响铃已生效！',
+                            messageId: 99998,
+                          ),
+                        );
+                  },
+                  icon: const Icon(Icons.volume_up_outlined),
+                  label: const Text('一键测试重要通知声音'),
+                ),
+                const SizedBox(height: 8),
                 FilledButton.icon(
                   onPressed: () async {
                     final ok = await context.read<AppProvider>().notifier.showAlert(

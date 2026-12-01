@@ -124,8 +124,17 @@ jobs:
           name: ezchat-server-bundle
           path: dist
 
-      - name: 重命名安装包便于亲友识别
-        run: mv dist/app-release.apk dist/ezchat-android.apk
+      - name: 重命名安装包并生成客户端自更新元数据 version.json
+        run: |
+          mv dist/app-release.apk dist/ezchat-android.apk
+          cat << EOF > dist/version.json
+          {
+            "build_number": ${{ github.run_number }},
+            "version_name": "1.0.${{ github.run_number }}",
+            "apk_url": "https://github.com/${{ github.repository }}/releases/download/latest/ezchat-android.apk",
+            "notes": "EzChat v1.0.${{ github.run_number }} 正式签名构建版，支持内置下载器直接覆盖升级"
+          }
+          EOF
 
       - name: 更新 latest 发行版并上传成品
         uses: softprops/action-gh-release@v2
@@ -135,7 +144,7 @@ jobs:
           make_latest: true
           body: |
             ### 成品下载说明
-            - **安卓安装包**：直接下载 `ezchat-android.apk` 发给亲友安装即可。
+            - **安卓安装包**：直接下载 `ezchat-android.apk` 发给亲友安装即可（已安装正式签名版的用户可直接在 App 设置里点“检查应用更新”自动下载升级）。
             - **2C2G 服务器一键安装/更新**（已内置最新 Safari 网页端，无需编译）：
               ```bash
               curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/deploy/install_from_release.sh | bash
@@ -143,3 +152,4 @@ jobs:
           files: |
             dist/ezchat-android.apk
             dist/ezchat-server-bundle.tar.gz
+            dist/version.json

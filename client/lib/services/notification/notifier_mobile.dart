@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart'
@@ -10,13 +11,14 @@ import '../../models/message_models.dart';
 import 'platform_notifier.dart';
 
 /// 移动端 / 桌面端提醒实现：
-/// - 重要消息（important）：安卓高优先级通知栏弹窗 + 响铃震动；
+/// - 重要消息（important）：安卓独立响铃通道（ezchat_important_v2），强制开启系统提示音与震动；
 /// - 紧急消息（urgent）：双管齐下——同时发 Full-Screen Intent（管黑屏/锁屏）
 ///   与原生 WindowManager 全屏悬浮窗（管亮屏刷别的软件时硬盖全屏 + 持续响铃）；
 /// - 仅在管理员开启通知判断（shouldRun=true）时才运行极简低功耗前台服务，否则彻底停止。
 class MobilePlatformNotifier implements PlatformNotifier {
-  static const _importantChannelId = 'ezchat_important_channel';
-  static const _urgentChannelId = 'ezchat_urgent_channel';
+  // 升级通道 ID 为 v2，确保已装旧版的安卓机重新创建“默认开启提示音 + 震动”的新通道
+  static const _importantChannelId = 'ezchat_important_v2';
+  static const _urgentChannelId = 'ezchat_urgent_v2';
   static const _overlayChannel = MethodChannel('com.ezchat.ezchat_client/overlay');
 
   final FlutterLocalNotificationsPlugin _notifications =
@@ -58,6 +60,37 @@ class MobilePlatformNotifier implements PlatformNotifier {
         }
       },
     );
+
+    // 预先创建带默认提示音与震动的双通知通道，防止部分安卓机型首次静默建通道
+    final androidPlugin = _notifications
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+    if (androidPlugin != null) {
+      await androidPlugin.createNotificationChannel(
+        AndroidNotificationChannel(
+          _importantChannelId,
+          '重要消息通知（响铃）',
+          description: '收到重要消息时播放系统提示音并震动弹出',
+          importance: Importance.max,
+          playSound: true,
+          enableVibration: true,
+          vibrationPattern: Int64List.fromList([0, 350, 200, 350]),
+          audioAttributesUsage: AudioAttributesUsage.notification,
+        ),
+      );
+      await androidPlugin.createNotificationChannel(
+        AndroidNotificationChannel(
+          _urgentChannelId,
+          '紧急消息强提醒',
+          description: '紧急消息触发全屏亮屏强提醒与响铃',
+          importance: Importance.max,
+          playSound: true,
+          enableVibration: true,
+          vibrationPattern: Int64List.fromList([0, 600, 300, 600]),
+          audioAttributesUsage: AudioAttributesUsage.alarm,
+        ),
+      );
+    }
 
     // 初始化极简静音保活通知栏配置（安卓系统要求前台服务必须挂一条安静提示）
     FlutterForegroundTask.init(
@@ -107,12 +140,12 @@ class MobilePlatformNotifier implements PlatformNotifier {
     final isUrgent = alert.isUrgent;
     final androidDetails = AndroidNotificationDetails(
       isUrgent ? _urgentChannelId : _importantChannelId,
-      isUrgent ? '紧急消息强提醒' : '重要消息通知',
+      isUrgent ? '紧急消息强提醒' : '重要消息通知（响铃）',
       channelDescription: isUrgent
           ? '紧急消息触发全屏亮屏强提醒'
-          : '重要消息标准响铃弹窗通知',
-      importance: isUrgent ? Importance.max : Importance.high,
-      priority: isUrgent ? Priority.max : Priority.high,
+          : '重要消息播放系统提示音并弹窗通知',
+      importance: Importance.max,
+      priority: Priority.max,
       fullScreenIntent: isUrgent,
       category: isUrgent
           ? AndroidNotificationCategory.call
@@ -120,6 +153,12 @@ class MobilePlatformNotifier implements PlatformNotifier {
       visibility: NotificationVisibility.public,
       playSound: true,
       enableVibration: true,
+      vibrationPattern: isUrgent
+          ? Int64List.fromList([0, 600, 300, 600])
+          : Int64List.fromList([0, 350, 200, 350]),
+      audioAttributesUsage: isUrgent
+          ? AudioAttributesUsage.alarm
+          : AudioAttributesUsage.notification,
     );
 
     await _notifications.show(

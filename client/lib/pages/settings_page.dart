@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import '../providers/app_provider.dart';
 import '../services/notification/platform_notifier.dart';
+import '../widgets/update_dialog.dart';
 import 'android_permissions_page.dart';
 
 /// 设置页：
@@ -228,6 +229,18 @@ class _SettingsPageState extends State<SettingsPage> {
                     MaterialPageRoute<void>(
                       builder: (_) => const AndroidPermissionsPage(),
                     ),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.system_update_outlined),
+                  title: const Text('检查应用更新'),
+                  subtitle: const Text('内置下载器直接拉取最新正式签名 APK 覆盖升级'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => showDialog<void>(
+                    context: context,
+                    barrierDismissible: false,
+                    builder: (_) => const UpdateDialog(),
                   ),
                 ),
               ],

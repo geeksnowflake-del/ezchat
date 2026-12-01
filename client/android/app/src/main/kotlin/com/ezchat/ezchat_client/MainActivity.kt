@@ -60,6 +60,19 @@ class MainActivity : FlutterActivity() {
                     result.success(true)
                 }
 
+                "getAppVersion" -> {
+                    result.success(ApkUpdater.getAppVersion(applicationContext))
+                }
+
+                "getUpdateCacheDir" -> {
+                    result.success(ApkUpdater.getUpdateCacheDir(applicationContext))
+                }
+
+                "installApk" -> {
+                    val filePath = call.argument<String>("filePath") ?: ""
+                    result.success(ApkUpdater.installApk(this, filePath))
+                }
+
                 else -> result.notImplemented()
             }
         }
