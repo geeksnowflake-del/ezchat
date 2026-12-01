@@ -25,8 +25,9 @@ class WebPlatformNotifier implements PlatformNotifier {
   }
 
   @override
-  Future<void> showAlert(AlertEvent alert) async {
+  Future<bool> showAlert(AlertEvent alert) async {
     // 离线推送由服务端 WebPushProvider 直接发往苹果/浏览器推送网关
+    return false;
   }
 
   @override

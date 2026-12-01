@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart'
     hide NotificationVisibility;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -9,11 +10,14 @@ import '../../models/message_models.dart';
 import 'platform_notifier.dart';
 
 /// 移动端 / 桌面端提醒实现：
-/// - 在安卓设备上配置“重要消息”与“紧急全屏强提醒（Full-Screen Intent）”双通道；
+/// - 重要消息（important）：安卓高优先级通知栏弹窗 + 响铃震动；
+/// - 紧急消息（urgent）：双管齐下——同时发 Full-Screen Intent（管黑屏/锁屏）
+///   与原生 WindowManager 全屏悬浮窗（管亮屏刷别的软件时硬盖全屏 + 持续响铃）；
 /// - 仅在管理员开启通知判断（shouldRun=true）时才运行极简低功耗前台服务，否则彻底停止。
 class MobilePlatformNotifier implements PlatformNotifier {
   static const _importantChannelId = 'ezchat_important_channel';
   static const _urgentChannelId = 'ezchat_urgent_channel';
+  static const _overlayChannel = MethodChannel('com.ezchat.ezchat_client/overlay');
 
   final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
@@ -29,6 +33,19 @@ class MobilePlatformNotifier implements PlatformNotifier {
     _initialized = true;
 
     if (!_isAndroid) return;
+
+    // 接收原生全屏悬浮窗点击“立即查看”的回调，自动跳进对应好友聊天页
+    _overlayChannel.setMethodCallHandler((call) async {
+      if (call.method == 'onOpenChat') {
+        final args = call.arguments;
+        if (args is Map && args['senderId'] is int) {
+          final senderId = args['senderId'] as int;
+          if (senderId > 0) {
+            onNotificationTap(senderId);
+          }
+        }
+      }
+    });
 
     const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
     const settings = InitializationSettings(android: androidInit);
@@ -84,8 +101,8 @@ class MobilePlatformNotifier implements PlatformNotifier {
   }
 
   @override
-  Future<void> showAlert(AlertEvent alert) async {
-    if (!_isAndroid) return;
+  Future<bool> showAlert(AlertEvent alert) async {
+    if (!_isAndroid) return false;
 
     final isUrgent = alert.isUrgent;
     final androidDetails = AndroidNotificationDetails(
@@ -116,6 +133,25 @@ class MobilePlatformNotifier implements PlatformNotifier {
       notificationDetails: NotificationDetails(android: androidDetails),
       payload: alert.senderId.toString(),
     );
+
+    // 紧急消息额外调用原生 WindowManager 全屏悬浮窗：即使亮屏在别的 App 里也直接盖满屏幕！
+    if (isUrgent) {
+      try {
+        final shown = await _overlayChannel.invokeMethod<bool>(
+          'showUrgentOverlay',
+          {
+            'senderId': alert.senderId,
+            'senderName': alert.senderName,
+            'preview': alert.preview,
+            'reason': alert.reason,
+          },
+        );
+        return shown ?? false;
+      } catch (_) {
+        return false;
+      }
+    }
+    return false;
   }
 
   @override
@@ -123,12 +159,23 @@ class MobilePlatformNotifier implements PlatformNotifier {
     if (!_isAndroid) return const AndroidPermissionStatus.unsupported();
     final notif = await Permission.notification.isGranted;
     final battery = await Permission.ignoreBatteryOptimizations.isGranted;
-    final overlay = await Permission.systemAlertWindow.isGranted;
+    var overlay = await Permission.systemAlertWindow.isGranted;
+    var fullScreenIntent = true;
+
+    try {
+      overlay =
+          (await _overlayChannel.invokeMethod<bool>('canDrawOverlays')) ?? overlay;
+      fullScreenIntent =
+          (await _overlayChannel.invokeMethod<bool>('canUseFullScreenIntent')) ??
+              true;
+    } catch (_) {}
+
     return AndroidPermissionStatus(
       supported: true,
       notificationGranted: notif,
       batteryOptimizationIgnored: battery,
       overlayGranted: overlay,
+      fullScreenIntentGranted: fullScreenIntent,
     );
   }
 
@@ -144,6 +191,13 @@ class MobilePlatformNotifier implements PlatformNotifier {
         break;
       case 'overlay':
         await Permission.systemAlertWindow.request();
+        break;
+      case 'full_screen_intent':
+        try {
+          await _overlayChannel.invokeMethod<bool>('openFullScreenIntentSettings');
+        } catch (_) {
+          await openAppSettings();
+        }
         break;
       default:
         await openAppSettings();

@@ -312,8 +312,8 @@ class AppProvider extends ChangeNotifier {
         notifyListeners();
       }),
       ws.onAlertTriggered.listen((alert) async {
-        await notifier.showAlert(alert);
-        if (alert.isUrgent) {
+        final showedNativeOverlay = await notifier.showAlert(alert);
+        if (alert.isUrgent && !showedNativeOverlay) {
           onShowUrgentScreen?.call(alert);
         }
       }),

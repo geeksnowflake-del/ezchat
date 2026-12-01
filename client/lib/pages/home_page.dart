@@ -55,6 +55,7 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     if (!s.notificationGranted) count++;
     if (!s.batteryOptimizationIgnored) count++;
     if (!s.overlayGranted) count++;
+    if (!s.fullScreenIntentGranted) count++;
     return count;
   }
 
@@ -80,7 +81,8 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final missingLines = <String>[
       if (!s.notificationGranted) '• 消息通知权限（重要消息弹窗响铃）',
       if (!s.batteryOptimizationIgnored) '• 忽略电池优化（防止锁屏后收不到消息）',
-      if (!s.overlayGranted) '• 悬浮窗 / 全屏提醒权限（紧急消息亮屏强提醒）',
+      if (!s.overlayGranted) '• 悬浮窗权限（亮屏刷别的软件时直接全屏盖屏提醒）',
+      if (!s.fullScreenIntentGranted) '• 锁屏全屏通知权限（黑屏锁屏时直接亮屏提醒）',
     ];
 
     final go = await showDialog<bool>(

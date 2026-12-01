@@ -30,7 +30,7 @@ class _TestPlatformNotifier implements PlatformNotifier {
   Future<void> syncBackgroundGuard({required bool shouldRun}) async {}
 
   @override
-  Future<void> showAlert(AlertEvent alert) async {}
+  Future<bool> showAlert(AlertEvent alert) async => false;
 
   @override
   Future<AndroidPermissionStatus> checkPermissions() async => mockPermStatus;

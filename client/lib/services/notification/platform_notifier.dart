@@ -8,23 +8,29 @@ class AndroidPermissionStatus {
   final bool notificationGranted;
   final bool batteryOptimizationIgnored;
   final bool overlayGranted;
+  final bool fullScreenIntentGranted;
 
   const AndroidPermissionStatus({
     required this.supported,
     required this.notificationGranted,
     required this.batteryOptimizationIgnored,
     required this.overlayGranted,
+    this.fullScreenIntentGranted = true,
   });
 
   const AndroidPermissionStatus.unsupported()
       : supported = false,
         notificationGranted = true,
         batteryOptimizationIgnored = true,
-        overlayGranted = true;
+        overlayGranted = true,
+        fullScreenIntentGranted = true;
 
   bool get allReady =>
       !supported ||
-      (notificationGranted && batteryOptimizationIgnored && overlayGranted);
+      (notificationGranted &&
+          batteryOptimizationIgnored &&
+          overlayGranted &&
+          fullScreenIntentGranted);
 }
 
 /// 网页端 / iPhone Safari 离线推送环境状态（用于自动展示两步引导）。
@@ -81,8 +87,9 @@ abstract class PlatformNotifier {
   /// 按需启停后台守护：仅安卓端且管理员开启通知判断时启动，否则彻底停止做到 0 耗电。
   Future<void> syncBackgroundGuard({required bool shouldRun});
 
-  /// 触发高优提醒（important 弹标准系统通知；urgent 弹全屏强提醒通知）。
-  Future<void> showAlert(AlertEvent alert);
+  /// 触发高优提醒（important 弹标准系统通知；urgent 同步弹全屏通知与原生全屏悬浮窗）。
+  /// 返回 true 表示已由系统原生全屏悬浮窗接管展示，Flutter 无需再重复推入页面。
+  Future<bool> showAlert(AlertEvent alert);
 
   /// 查询安卓端提醒权限状态（非安卓平台返回 unsupported）。
   Future<AndroidPermissionStatus> checkPermissions();

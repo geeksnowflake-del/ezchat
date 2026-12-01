@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import '../models/message_models.dart';
 import '../providers/app_provider.dart';
 import '../services/notification/platform_notifier.dart';
 
@@ -64,7 +65,7 @@ class _AndroidPermissionsPageState extends State<AndroidPermissionsPage>
               padding: const EdgeInsets.all(16),
               children: [
                 const Text(
-                  '为确保不错过重要和紧急消息，请开启以下 3 项系统权限（平时采用低功耗长心跳守护，省电不打扰）：',
+                  '为确保无论手机亮屏还是锁屏都不错过重要和紧急消息，请开启以下权限（平时采用低功耗长心跳守护，省电不打扰）：',
                   style: TextStyle(color: Colors.black54, fontSize: 14),
                 ),
                 const SizedBox(height: 16),
@@ -81,16 +82,47 @@ class _AndroidPermissionsPageState extends State<AndroidPermissionsPage>
                   onTap: () => _request('battery'),
                 ),
                 _PermissionTile(
-                  title: '3. 允许全屏提醒 / 悬浮窗权限',
-                  subtitle: '遇到紧急消息时直接点亮屏幕全屏提醒',
+                  title: '3. 悬浮窗权限（亮屏强提醒）',
+                  subtitle: '刷别的软件时收到紧急消息，直接弹出全屏悬浮窗 + 响铃',
                   granted: _status.overlayGranted,
                   onTap: () => _request('overlay'),
                 ),
+                _PermissionTile(
+                  title: '4. 锁屏全屏通知权限（Android 14+）',
+                  subtitle: '手机黑屏/锁屏放兜里时，遇到紧急消息直接亮屏提醒',
+                  granted: _status.fullScreenIntentGranted,
+                  onTap: () => _request('full_screen_intent'),
+                ),
                 const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () async {
+                    final ok = await context.read<AppProvider>().notifier.showAlert(
+                          const AlertEvent(
+                            senderId: 0,
+                            senderName: '提醒效果测试',
+                            level: 'urgent',
+                            originalLevel: 'urgent',
+                            reason: '这是本地模拟测试，点“我知道了”即可关闭',
+                            preview: '如果你看到了这个红色全屏界面并听见响铃，说明原生全屏悬浮窗已完美生效！',
+                            messageId: 99999,
+                          ),
+                        );
+                    if (!ok && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('请先开启上面的「第 3 项：悬浮窗权限」后再测试全屏悬浮窗'),
+                        ),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.notifications_active_outlined),
+                  label: const Text('一键测试原生全屏悬浮窗效果'),
+                ),
+                const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: () => _request('app_settings'),
                   icon: const Icon(Icons.settings_applications_outlined),
-                  label: const Text('打开系统应用详情（自启动 / Android 14+ 全屏通知）'),
+                  label: const Text('打开系统应用详情（设置自启动 / 后台管理）'),
                 ),
                 const SizedBox(height: 8),
                 TextButton.icon(
