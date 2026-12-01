@@ -50,9 +50,12 @@ class FriendRequestListResponse(BaseModel):
 
 
 class FriendItemResponse(BaseModel):
-    """好友列表项。"""
+    """好友列表项（附带未读消息数与最近一条消息预览）。"""
 
     friend_id: int
     username: str
     nickname: str
     became_friends_at: datetime
+    unread_count: int = 0
+    last_message_preview: str | None = None
+    last_message_at: datetime | None = None

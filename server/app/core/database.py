@@ -60,6 +60,11 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
+def get_session_factory() -> async_sessionmaker[AsyncSession]:
+    """返回异步会话工厂，供 WebSocket 等长连接按消息开启短事务（便于测试替换）。"""
+    return AsyncSessionLocal
+
+
 async def init_db(target_engine: AsyncEngine | None = None) -> None:
     """启动时自动创建所有尚未存在的数据表。"""
     # 导入 models 包，确保所有 ORM 表都注册到 Base.metadata 中

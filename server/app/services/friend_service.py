@@ -3,10 +3,11 @@
 """
 
 from fastapi import HTTPException, status
-from sqlalchemy import and_, delete, or_, select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.friend import FriendRequest, Friendship
+from app.models.message import Message
 from app.models.user import User
 from app.schemas.friend import (
     FriendItemResponse,
@@ -15,6 +16,8 @@ from app.schemas.friend import (
     FriendRequestListResponse,
     UserSearchItemResponse,
 )
+from app.services.chat_service import make_conversation_key
+from app.services.ws_manager import ws_manager
 
 
 async def search_users(
@@ -161,7 +164,13 @@ async def send_friend_request(
     await db.commit()
     await db.refresh(req)
 
-    return _build_request_item(req, current_user, target)
+    item = _build_request_item(req, current_user, target)
+    # 若对方在线，实时通过 WebSocket 推送新好友请求红点提醒
+    await ws_manager.send_to_user(
+        target.id,
+        {"type": "friend.request", "data": item.model_dump(mode="json")},
+    )
+    return item
 
 
 async def list_friend_requests(
@@ -254,22 +263,50 @@ async def reject_friend_request(
 
 
 async def list_friends(db: AsyncSession, current_user: User) -> list[FriendItemResponse]:
-    """获取当前用户的好友列表。"""
+    """获取当前用户的好友列表，附带未读消息数与最近一条消息预览。"""
     res = await db.execute(
         select(Friendship, User)
         .join(User, User.id == Friendship.friend_id)
         .where(Friendship.user_id == current_user.id)
         .order_by(Friendship.created_at.desc())
     )
-    return [
-        FriendItemResponse(
-            friend_id=friend_user.id,
-            username=friend_user.username,
-            nickname=friend_user.nickname,
-            became_friends_at=friendship.created_at,
+    friend_pairs = list(res.all())
+    if not friend_pairs:
+        return []
+
+    # 批量统计每位好友发给我的未读消息数量
+    unread_res = await db.execute(
+        select(Message.sender_id, func.count(Message.id))
+        .where(
+            Message.receiver_id == current_user.id,
+            Message.is_read.is_(False),
         )
-        for friendship, friend_user in res.all()
-    ]
+        .group_by(Message.sender_id)
+    )
+    unread_map = {sender_id: int(cnt) for sender_id, cnt in unread_res.all()}
+
+    items: list[FriendItemResponse] = []
+    for friendship, friend_user in friend_pairs:
+        conv_key = make_conversation_key(current_user.id, friend_user.id)
+        last_msg_res = await db.execute(
+            select(Message)
+            .where(Message.conversation_key == conv_key)
+            .order_by(Message.id.desc())
+            .limit(1)
+        )
+        last_msg = last_msg_res.scalar_one_or_none()
+        items.append(
+            FriendItemResponse(
+                friend_id=friend_user.id,
+                username=friend_user.username,
+                nickname=friend_user.nickname,
+                became_friends_at=friendship.created_at,
+                unread_count=unread_map.get(friend_user.id, 0),
+                last_message_preview=last_msg.content_text if last_msg else None,
+                last_message_at=last_msg.created_at if last_msg else None,
+            )
+        )
+    return items
 
 
 async def delete_friend(

@@ -2,6 +2,7 @@
 
 from app.models.ai import AiPermission, SystemSetting
 from app.models.friend import FriendRequest, Friendship
+from app.models.message import Message
 from app.models.user import InviteCode, User, UserDevice
 
 __all__ = [
@@ -9,6 +10,7 @@ __all__ = [
     "FriendRequest",
     "Friendship",
     "InviteCode",
+    "Message",
     "SystemSetting",
     "User",
     "UserDevice",
