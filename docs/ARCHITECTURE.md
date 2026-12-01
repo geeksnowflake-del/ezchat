@@ -106,7 +106,9 @@ ezchat/
 │   │   └── static/
 │   │       └── admin/              # 管理员 WebUI 静态网页文件
 │   ├── tests/                      # pytest 自动化接口测试
-│   ├── requirements.txt            # Python 依赖清单（锁定主版本）
+│   ├── pyproject.toml              # uv 依赖管理与 Python 3.12 版本锁定
+│   ├── uv.lock                     # 精确依赖锁文件（免疫系统滚动更新）
+│   ├── run.py                      # 便捷启动脚本（支持自定义端口与可选 SSL）
 │   └── Dockerfile                  # 后端镜像打包文件
 ├── client/                         # Flutter 跨平台客户端（先主攻 Android）
 │   ├── lib/
