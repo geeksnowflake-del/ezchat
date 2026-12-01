@@ -206,17 +206,15 @@ ezchat/
 > **为什么这样设计就能轻松升级发文件？**  
 > 未来加文件功能时，只需新增一张 `attachments`（文件存储记录表）和两个上传/下载接口，聊天消息表、历史记录接口、WebSocket 推送格式**全部不用改结构**！
 
-### 4.6 `ai_permissions`（用户 AI 权限与双开关表）
+### 4.6 `ai_permissions`（用户 AI 通知判断与自动回复权限表）
 | 字段 | 类型 | 说明 |
 | :--- | :--- | :--- |
 | `user_id` | INTEGER PK/FK | 关联用户 ID（一人一条） |
-| `approval_status` | TEXT | 服务端审批状态：`not_requested` / `pending` / `approved` / `rejected` / `revoked` |
-| `request_reason` | TEXT | 用户申请时填写的理由 |
-| `admin_note` | TEXT | 管理员拒绝或撤销时的说明 |
-| `client_enabled` | BOOLEAN | 客户端“AI 判断总开关”（仅 `approved` 时生效） |
-| `fullscreen_enabled` | BOOLEAN | 客户端“允许紧急消息全屏强提醒”子开关 |
-| `auto_reply_enabled` | BOOLEAN | 客户端“不重要消息 AI 自动回复”开关（仅 `approved` 且 `client_enabled=true` 时生效） |
-| `auto_reply_persona` | TEXT | 用户自定义的简短回复说明/当前状态（选填，如“开会中，请替我简短礼貌回复，不要替我答应任何约定”） |
+| `ai_judge_enabled` | BOOLEAN | **仅管理员在 WebUI 开关**：是否启用 AI 通知重要度判断与强提醒（客户端本地不显示该开关） |
+| `auto_reply_granted` | BOOLEAN | **仅管理员在 WebUI 开关**：是否授权 AI 自动回复（为 `false` 时客户端彻底隐藏 AI 的存在） |
+| `auto_reply_enabled` | BOOLEAN | **客户端本地开关**：仅 `auto_reply_granted=true` 时客户端才显示并允许用户开关 |
+| `auto_reply_persona` | TEXT | 用户自定义的简短回复说明/当前状态（仅获批用户可见可编辑） |
+| `fullscreen_enabled` | BOOLEAN | 普通提醒设置：是否允许紧急消息弹出全屏强提醒（默认 `true`，不向普通用户暴露 AI 概念） |
 | `updated_at` | DATETIME | 最后更新时间 |
 
 ### 4.7 `system_settings`（服务端配置表，键值对形式）
@@ -283,16 +281,15 @@ ezchat/
   * `GET /messages/{friend_id}?before_id=xxx&limit=30`（分页拉取历史记录）
   * `GET /messages/sync?after_id=xxx&limit=200`（**断线重连/多端全量增量同步**，补齐本地最后一条消息 ID 之后的所有新消息）
   * `POST /messages/{friend_id}/read`（标记已读）
-* **用户 AI 权限模块**：
-  * `GET /ai/status`（查询自己当前审批状态、总开关、全屏开关、自动回复开关及人设说明）
-  * `POST /ai/request`（向服务端提交开启申请）
-  * `PATCH /ai/preferences`（在已获批前提下切换 `client_enabled` / `fullscreen_enabled` / `auto_reply_enabled` / `auto_reply_persona`）
+* **用户通知与 AI 自动回复模块**：
+  * `GET /ai/status`（查询自身权限状态：`show_ai_auto_reply_ui`、`auto_reply_enabled`、`auto_reply_persona`、`fullscreen_enabled`、`background_guard_needed`；无自动回复权限时客户端彻底隐藏 AI 入口，且不暴露 AI 判断开关）
+  * `PATCH /ai/preferences`（更新普通提醒开关 `fullscreen_enabled`；仅当 `auto_reply_granted=true` 时允许更新 `auto_reply_enabled` / `auto_reply_persona`）
 * **管理员模块（需管理员 JWT，前缀 `/api/v1/admin`）**：
   * `POST /admin/login`
   * `GET/POST/PATCH /admin/invite-codes`（邀请码增删改启停）
-  * `GET /admin/users`（用户列表与 AI 权限状态）
+  * `GET /admin/users`（用户列表与 AI 判断/自动回复两项权限状态）
   * `POST /admin/users/{user_id}/reset-password`（为忘记密码的用户一键重置临时密码并使旧会话失效）
-  * `POST /admin/ai-permissions/{user_id}/approve` / `reject` / `revoke`
+  * `PATCH /admin/users/{user_id}/ai-permissions`（一键手动开关该用户的 `ai_judge_enabled` 通知判断与 `auto_reply_granted` 自动回复权限）
   * `GET/PUT /admin/ai-config`（读取脱敏配置 / 保存 API、模型、推理强度、判断 Prompt、自动回复 Prompt 与防抖上下文参数）
   * `POST /admin/ai-config/models`（向 OpenAI 兼容接口实时拉取可用模型列表）
   * `POST /admin/ai-config/test`（输入一段多条测试消息，实时预览 AI 分级、理由、模拟自动回复与耗时）

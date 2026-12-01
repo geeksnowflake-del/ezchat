@@ -11,21 +11,22 @@ from app.core.database import Base, utc_now
 
 
 class AiPermission(Base):
-    """每个用户的 AI 审批状态与客户端个人开关表。"""
+    """用户 AI 权限分层控制表（对无自动回复权限用户彻底隐藏 AI 存在）。"""
 
     __tablename__ = "ai_permissions"
 
     user_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
-    # 服务端审批状态：none / pending / approved / rejected / revoked
-    approval_status: Mapped[str] = mapped_column(String(16), default="none", nullable=False)
-    reject_reason: Mapped[str] = mapped_column(String(255), default="", nullable=False)
-    # 仅在 approval_status == "approved" 时，以下客户端开关才会生效
-    client_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    fullscreen_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # 仅管理员在 WebUI 开关：控制 AI 重要度判断与强提醒，客户端本地不显示该开关
+    ai_judge_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # 仅管理员在 WebUI 开关：是否授予 AI 自动回复权限（False 时客户端彻底隐藏 AI 入口）
+    auto_reply_granted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # 仅 auto_reply_granted=True 时，客户端才显示并允许用户自由开关
     auto_reply_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     auto_reply_persona: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    # 常规通知偏好：是否允许紧急提醒使用全屏强提醒（默认开启，不暴露 AI 概念）
+    fullscreen_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now
     )

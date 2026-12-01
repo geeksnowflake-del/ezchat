@@ -40,7 +40,7 @@
 
     <nav class="tabs">
       <button class="tab active" data-tab="ai-config">AI 引擎与测试</button>
-      <button class="tab" data-tab="users">用户与 AI 审批</button>
+      <button class="tab" data-tab="users">用户与权限开关</button>
       <button class="tab" data-tab="invites">邀请码管理</button>
       <button class="tab" data-tab="logs">AI 评估日志</button>
     </nav>
@@ -148,11 +148,11 @@
         </div>
       </section>
 
-      <!-- Tab 2: 用户与 AI 权限审批 -->
+      <!-- Tab 2: 用户与权限直控 -->
       <section id="tab-users" class="tab-panel hidden">
         <div class="card">
-          <h2>用户管理与 AI 权限审批</h2>
-          <p class="muted">用户只有获管理员“同意”后，才能在客户端开启 AI 智能提醒与自动回复；忘记密码可直接点击“重置密码”。</p>
+          <h2>用户管理与 AI 权限直控</h2>
+          <p class="muted">① <strong>通知判断（AI）</strong>仅管理员在此开关，客户端不显示开关；② <strong>AI 自动回复权限</strong>未开启时，客户端彻底隐藏 AI 的存在，开启后客户端才展示本地开关。</p>
           <div id="reset-pwd-banner" class="alert success hidden"></div>
           <div class="table-wrap">
             <table>
@@ -161,8 +161,8 @@
                   <th>ID</th>
                   <th>账号 / 昵称</th>
                   <th>注册邀请码</th>
-                  <th>AI 审批状态</th>
-                  <th>客户端开关</th>
+                  <th>AI 通知判断（仅后台控）</th>
+                  <th>AI 自动回复权限 / 本地状态</th>
                   <th>操作</th>
                 </tr>
               </thead>

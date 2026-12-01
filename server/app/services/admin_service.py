@@ -90,8 +90,12 @@ async def list_all_users(db: AsyncSession) -> list[AdminUserItemResponse]:
                 role=user.role,
                 invite_code_used=user.invite_code_used,
                 is_active=user.is_active,
-                ai_approval_status=perm.approval_status if perm else "none",
-                ai_client_enabled=perm.client_enabled if perm else False,
+                ai_judge_enabled=perm.ai_judge_enabled if perm else False,
+                auto_reply_granted=perm.auto_reply_granted if perm else False,
+                auto_reply_enabled=(
+                    perm.auto_reply_enabled if (perm and perm.auto_reply_granted) else False
+                ),
+                fullscreen_enabled=perm.fullscreen_enabled if perm else True,
                 created_at=user.created_at,
             )
         )

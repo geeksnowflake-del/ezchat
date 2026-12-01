@@ -23,11 +23,11 @@ from app.schemas.admin import (
     ResetPasswordResponse,
 )
 from app.schemas.ai import (
-    AdminReviewAiPermissionRequest,
+    AdminAiPermissionResponse,
+    AdminUpdateAiPermissionRequest,
     AiConfigResponse,
     AiConfigUpdateRequest,
     AiEvaluationLogItemResponse,
-    AiPermissionStatusResponse,
     AiTestRequest,
     AiTestResponse,
     FetchModelsRequest,
@@ -131,49 +131,18 @@ async def reset_user_password(
     return await admin_service.reset_user_password(db, user_id, payload)
 
 
-@router.post(
-    "/ai-permissions/{user_id}/approve",
-    response_model=AiPermissionStatusResponse,
-    summary="同意用户的 AI 功能申请",
+@router.patch(
+    "/users/{user_id}/ai-permissions",
+    response_model=AdminAiPermissionResponse,
+    summary="管理员手动开关指定用户的 AI 通知判断与 AI 自动回复权限",
 )
-async def approve_ai_permission(
+async def update_user_ai_permissions(
     user_id: int,
+    payload: AdminUpdateAiPermissionRequest,
     _admin: User = Depends(get_current_admin),
     db: AsyncSession = Depends(get_db),
-) -> AiPermissionStatusResponse:
-    return await ai_permission_service.admin_review_permission(db, user_id, "approve")
-
-
-@router.post(
-    "/ai-permissions/{user_id}/reject",
-    response_model=AiPermissionStatusResponse,
-    summary="拒绝用户的 AI 功能申请",
-)
-async def reject_ai_permission(
-    user_id: int,
-    payload: AdminReviewAiPermissionRequest = AdminReviewAiPermissionRequest(),
-    _admin: User = Depends(get_current_admin),
-    db: AsyncSession = Depends(get_db),
-) -> AiPermissionStatusResponse:
-    return await ai_permission_service.admin_review_permission(
-        db, user_id, "reject", payload.reason
-    )
-
-
-@router.post(
-    "/ai-permissions/{user_id}/revoke",
-    response_model=AiPermissionStatusResponse,
-    summary="撤销已授权用户的 AI 功能权限",
-)
-async def revoke_ai_permission(
-    user_id: int,
-    payload: AdminReviewAiPermissionRequest = AdminReviewAiPermissionRequest(),
-    _admin: User = Depends(get_current_admin),
-    db: AsyncSession = Depends(get_db),
-) -> AiPermissionStatusResponse:
-    return await ai_permission_service.admin_review_permission(
-        db, user_id, "revoke", payload.reason
-    )
+) -> AdminAiPermissionResponse:
+    return await ai_permission_service.admin_update_permissions(db, user_id, payload)
 
 
 @router.get("/ai-config", response_model=AiConfigResponse, summary="获取当前脱敏后的 AI 配置")

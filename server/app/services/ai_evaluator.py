@@ -242,8 +242,8 @@ class AiDebounceCoordinator:
                 select(AiPermission).where(AiPermission.user_id == msg.receiver_id)
             )
             perm = perm_res.scalar_one_or_none()
-            # 必须同时满足：服务端管理员已同意 AND 用户客户端总开关已打开
-            if perm is None or perm.approval_status != "approved" or not perm.client_enabled:
+            # 只有管理员开启了“AI 通知判断”或“AI 自动回复已授权且本地开启”时，才进入评估队列
+            if perm is None or not _needs_ai_evaluation(perm):
                 return
             cfg = await load_runtime_ai_config(db)
 
@@ -296,9 +296,10 @@ class AiDebounceCoordinator:
                 select(AiPermission).where(AiPermission.user_id == receiver_id)
             )
             perm = perm_res.scalar_one_or_none()
-            if perm is None or perm.approval_status != "approved" or not perm.client_enabled:
+            if perm is None or not _needs_ai_evaluation(perm):
                 return
 
+            allow_auto_reply = bool(perm.auto_reply_granted and perm.auto_reply_enabled)
             cfg = await load_runtime_ai_config(db)
             conv_key = chat_service.make_conversation_key(sender_id, receiver_id)
 
@@ -339,8 +340,8 @@ class AiDebounceCoordinator:
                 cfg,
                 context_lines=context_lines,
                 new_message_lines=new_lines,
-                allow_auto_reply=perm.auto_reply_enabled,
-                auto_reply_persona=perm.auto_reply_persona,
+                allow_auto_reply=allow_auto_reply,
+                auto_reply_persona=perm.auto_reply_persona if allow_auto_reply else "",
             )
 
             # 3. 写入评估审计日志
@@ -361,9 +362,11 @@ class AiDebounceCoordinator:
             )
             await db.commit()
 
-            # 4. 按等级执行动作：normal 按需自动代回；important / urgent 触发多通道提醒
+            # 4. 按等级与权限执行动作：
+            #    - normal：仅当已授自动回复权限且用户本地打开时，发送带 is_ai_reply=True 的自动回复
+            #    - important/urgent：仅当管理员开启了 AI 通知判断时，触发多通道分级提醒
             if outcome.level == "normal":
-                if perm.auto_reply_enabled and not outcome.is_fallback and outcome.auto_reply:
+                if allow_auto_reply and not outcome.is_fallback and outcome.auto_reply:
                     await chat_service.create_and_dispatch_message(
                         db=db,
                         sender_id=receiver_id,
@@ -372,6 +375,9 @@ class AiDebounceCoordinator:
                         content_text=outcome.auto_reply,
                         is_ai_reply=True,
                     )
+                return
+
+            if not perm.ai_judge_enabled:
                 return
 
             sender_res = await db.execute(select(User).where(User.id == sender_id))
@@ -419,6 +425,11 @@ class AiDebounceCoordinator:
         self._batches.clear()
         self._active_tasks.clear()
         self._session_factory_provider = get_session_factory
+
+
+def _needs_ai_evaluation(perm: AiPermission) -> bool:
+    """只要管理员开启了 AI 通知判断，或者用户获批且本地开启了 AI 自动回复，就需要触发评估。"""
+    return bool(perm.ai_judge_enabled or (perm.auto_reply_granted and perm.auto_reply_enabled))
 
 
 def _format_msg_line(msg: Message, *, receiver_id: int) -> str:

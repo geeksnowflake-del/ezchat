@@ -62,7 +62,7 @@ async def register_user(db: AsyncSession, data: RegisterRequest) -> User:
     db.add(user)
     await db.flush()
 
-    db.add(AiPermission(user_id=user.id, approval_status="none"))
+    db.add(AiPermission(user_id=user.id))
     invite.used_count += 1
 
     await db.commit()

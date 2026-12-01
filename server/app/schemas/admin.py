@@ -42,7 +42,7 @@ class InviteCodeResponse(BaseModel):
 
 
 class AdminUserItemResponse(BaseModel):
-    """管理员视角的用户列表项（含邀请码来源与 AI 审批状态）。"""
+    """管理员视角的用户列表项（含邀请码来源、AI 通知判断开关与 AI 自动回复权限）。"""
 
     id: int
     username: str
@@ -50,8 +50,10 @@ class AdminUserItemResponse(BaseModel):
     role: str
     invite_code_used: str
     is_active: bool
-    ai_approval_status: str
-    ai_client_enabled: bool
+    ai_judge_enabled: bool
+    auto_reply_granted: bool
+    auto_reply_enabled: bool
+    fullscreen_enabled: bool
     created_at: datetime
 
 

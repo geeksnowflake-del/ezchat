@@ -110,7 +110,8 @@ async def seed_initial_data(
             session.add(
                 AiPermission(
                     user_id=admin_user.id,
-                    approval_status="approved",
+                    ai_judge_enabled=True,
+                    auto_reply_granted=True,
                 )
             )
 

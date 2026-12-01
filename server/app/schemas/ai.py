@@ -86,34 +86,51 @@ class AiTestResponse(BaseModel):
 
 
 class AiPermissionStatusResponse(BaseModel):
-    """用户查询自身 AI 双开关权限状态。"""
-
-    model_config = ConfigDict(from_attributes=True)
+    """客户端查询自身状态（对未获 AI 回复权限用户彻底隐藏 AI 存在，且绝不暴露通知判断开关）。"""
 
     user_id: int
-    approval_status: str
-    reject_reason: str
-    client_enabled: bool
-    fullscreen_enabled: bool
+    # 是否在客户端显示“AI 自动回复”设置区（仅管理员开启 auto_reply_granted 时为 True）
+    show_ai_auto_reply_ui: bool
     auto_reply_enabled: bool
     auto_reply_persona: str
-    effective_active: bool
+    # 常规提醒偏好：允许紧急消息全屏强提醒
+    fullscreen_enabled: bool
+    # 仅供安卓客户端底层决定是否启动低功耗长连接守护（界面不展示任何 AI 判断开关）
+    background_guard_needed: bool
     updated_at: datetime
 
 
 class UpdateAiPreferencesRequest(BaseModel):
-    """用户在服务端已同意的前提下切换客户端个人开关与回复状态说明。"""
+    """客户端更新个人设置：常规全屏提醒开关随时可调；自动回复开关仅获管理员授权时允许修改。"""
 
-    client_enabled: bool | None = None
     fullscreen_enabled: bool | None = None
     auto_reply_enabled: bool | None = None
     auto_reply_persona: str | None = Field(default=None, max_length=500)
 
 
-class AdminReviewAiPermissionRequest(BaseModel):
-    """管理员拒绝或撤销用户 AI 权限时的可选说明。"""
+class AdminUpdateAiPermissionRequest(BaseModel):
+    """管理员在 WebUI 手动开关用户的 AI 通知判断与 AI 自动回复权限。"""
 
-    reason: str = Field(default="", max_length=255)
+    ai_judge_enabled: bool | None = Field(
+        default=None, description="是否开启 AI 重要度判断与分级提醒（仅管理员可开关）"
+    )
+    auto_reply_granted: bool | None = Field(
+        default=None, description="是否授予 AI 自动回复权限（关闭时客户端彻底隐藏 AI 入口）"
+    )
+
+
+class AdminAiPermissionResponse(BaseModel):
+    """管理员视角的完整用户 AI 权限详情。"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    user_id: int
+    ai_judge_enabled: bool
+    auto_reply_granted: bool
+    auto_reply_enabled: bool
+    auto_reply_persona: str
+    fullscreen_enabled: bool
+    updated_at: datetime
 
 
 class AiEvaluationLogItemResponse(BaseModel):

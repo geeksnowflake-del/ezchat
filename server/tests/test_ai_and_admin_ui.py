@@ -197,58 +197,88 @@ async def test_reasoning_effort_auto_downgrade_and_online_test_box(
 
 
 @pytest.mark.asyncio
-async def test_ai_dual_switch_approval_flow(client: AsyncClient) -> None:
+async def test_ai_layered_permissions_hidden_for_ungranted_users(client: AsyncClient) -> None:
+    """验证分层权限：未获 AI 回复权限时客户端彻底隐藏 AI 存在，通知判断仅管理员可控。"""
     admin_h = await _admin_headers(client)
     uid, user_h, _uid2, _h2 = await _register_login_pair_as_friends(
         client, "perm_u1", "perm_u2"
     )
 
-    # 1. 未审批前强行打开开关必须被 403 拦截
+    # 1. 新用户默认彻底隐藏 AI，通知判断也关闭
+    init_status = await client.get("/api/v1/ai/status", headers=user_h)
+    assert init_status.status_code == 200
+    assert init_status.json()["show_ai_auto_reply_ui"] is False
+    assert init_status.json()["auto_reply_enabled"] is False
+    assert init_status.json()["background_guard_needed"] is False
+
+    # 未获 AI 自动回复权限时，强行修改自动回复开关返回 403
     blocked = await client.patch(
         "/api/v1/ai/preferences",
-        json={"client_enabled": True},
+        json={"auto_reply_enabled": True},
         headers=user_h,
     )
     assert blocked.status_code == 403
 
-    # 2. 提交申请 -> pending
-    req_resp = await client.post("/api/v1/ai/request", headers=user_h)
-    assert req_resp.status_code == 200
-    assert req_resp.json()["approval_status"] == "pending"
-
-    # 3. 管理员同意 -> approved
-    approve_resp = await client.post(
-        f"/api/v1/admin/ai-permissions/{uid}/approve", headers=admin_h
+    # 常规全屏提醒开关随时允许用户按个人习惯调整
+    fs_resp = await client.patch(
+        "/api/v1/ai/preferences",
+        json={"fullscreen_enabled": False},
+        headers=user_h,
     )
-    assert approve_resp.status_code == 200
-    assert approve_resp.json()["approval_status"] == "approved"
+    assert fs_resp.status_code == 200
+    assert fs_resp.json()["fullscreen_enabled"] is False
 
-    # 4. 用户开启三项开关并设置个人回复状态
+    # 2. 管理员仅开启“AI 通知判断”，不开“AI 自动回复权限”：
+    #    客户端仍彻底隐藏 AI 入口（show_ai_auto_reply_ui=False），但后台守护生效
+    judge_only = await client.patch(
+        f"/api/v1/admin/users/{uid}/ai-permissions",
+        json={"ai_judge_enabled": True},
+        headers=admin_h,
+    )
+    assert judge_only.status_code == 200
+    assert judge_only.json()["ai_judge_enabled"] is True
+    assert judge_only.json()["auto_reply_granted"] is False
+
+    status_after_judge = await client.get("/api/v1/ai/status", headers=user_h)
+    assert status_after_judge.json()["show_ai_auto_reply_ui"] is False
+    assert status_after_judge.json()["background_guard_needed"] is True
+
+    # 3. 管理员开启“AI 自动回复权限” -> 客户端显示入口并允许用户切换本地开关
+    grant_reply = await client.patch(
+        f"/api/v1/admin/users/{uid}/ai-permissions",
+        json={"auto_reply_granted": True},
+        headers=admin_h,
+    )
+    assert grant_reply.status_code == 200
+    assert grant_reply.json()["auto_reply_granted"] is True
+
     pref_resp = await client.patch(
         "/api/v1/ai/preferences",
         json={
-            "client_enabled": True,
-            "fullscreen_enabled": True,
             "auto_reply_enabled": True,
             "auto_reply_persona": "正在开会，预计下午4点结束",
         },
         headers=user_h,
     )
     assert pref_resp.status_code == 200
-    assert pref_resp.json()["effective_active"] is True
+    assert pref_resp.json()["show_ai_auto_reply_ui"] is True
     assert pref_resp.json()["auto_reply_enabled"] is True
 
-    # 5. 管理员随时撤销权限 -> 所有开关自动关闭
-    revoke_resp = await client.post(
-        f"/api/v1/admin/ai-permissions/{uid}/revoke",
-        json={"reason": "暂停使用"},
+    # 4. 管理员关闭“AI 自动回复权限” -> 本地开关自动关闭并重新隐藏，但不影响通知判断
+    revoke_reply = await client.patch(
+        f"/api/v1/admin/users/{uid}/ai-permissions",
+        json={"auto_reply_granted": False},
         headers=admin_h,
     )
-    assert revoke_resp.status_code == 200
-    assert revoke_resp.json()["approval_status"] == "revoked"
-    assert revoke_resp.json()["client_enabled"] is False
-    assert revoke_resp.json()["auto_reply_enabled"] is False
-    assert revoke_resp.json()["effective_active"] is False
+    assert revoke_reply.status_code == 200
+    assert revoke_reply.json()["auto_reply_granted"] is False
+    assert revoke_reply.json()["auto_reply_enabled"] is False
+    assert revoke_reply.json()["ai_judge_enabled"] is True
+
+    status_final = await client.get("/api/v1/ai/status", headers=user_h)
+    assert status_final.json()["show_ai_auto_reply_ui"] is False
+    assert status_final.json()["auto_reply_enabled"] is False
+    assert status_final.json()["background_guard_needed"] is True
 
 
 @pytest.mark.asyncio
@@ -275,13 +305,16 @@ async def test_debounce_batch_auto_reply_and_anti_infinite_loop(
         headers=admin_h,
     )
 
-    # 双方都获批且都打开“AI 判断 + 不重要消息自动回复”——专门检验是否防死循环！
+    # 双方均由管理员开启“通知判断 + AI 自动回复权限”，且本地开关打开——检验绝不死循环！
     for uid, h in ((alice_id, alice_h), (bob_id, bob_h)):
-        await client.post(f"/api/v1/admin/ai-permissions/{uid}/approve", headers=admin_h)
+        await client.patch(
+            f"/api/v1/admin/users/{uid}/ai-permissions",
+            json={"ai_judge_enabled": True, "auto_reply_granted": True},
+            headers=admin_h,
+        )
         await client.patch(
             "/api/v1/ai/preferences",
             json={
-                "client_enabled": True,
                 "auto_reply_enabled": True,
                 "auto_reply_persona": "正在开车，晚点回复",
             },
@@ -365,7 +398,6 @@ def test_offline_urgent_alert_flushed_on_ws_reconnect_and_error_fallback(
         await init_db(test_engine)
         await seed_initial_data(test_session_factory)
 
-    asyncio.run(_setup())
     ai_coordinator.set_session_factory_provider(lambda: test_session_factory)
     chat_service.register_message_created_hook(ai_coordinator.on_message_created)
 
@@ -403,6 +435,7 @@ def test_offline_urgent_alert_flushed_on_ws_reconnect_and_error_fallback(
     monkeypatch.setattr(ai_evaluator, "AsyncOpenAI", _FakeUrgentClient)
 
     with TestClient(app) as tc:
+        tc.portal.call(_setup)
         admin_tok = tc.post(
             "/api/v1/admin/login",
             json={"username": settings.admin_username, "password": settings.admin_password},
@@ -436,11 +469,15 @@ def test_offline_urgent_alert_flushed_on_ws_reconnect_and_error_fallback(
         req_id = tc.post("/api/v1/friends/requests", json={"target_username": "al_b"}, headers=a_h).json()["id"]
         tc.post(f"/api/v1/friends/requests/{req_id}/accept", headers=b_h)
 
-        # 给 Bob 授权 AI，但刻意关闭 fullscreen_enabled（验证 urgent 会安全降级为 important）
-        tc.post(f"/api/v1/admin/ai-permissions/{b_id}/approve", headers=admin_h)
+        # 管理员只为 Bob 开启“通知判断”（不开自动回复权限），且 Bob 关闭全屏强提醒（验证降级为 important）
+        tc.patch(
+            f"/api/v1/admin/users/{b_id}/ai-permissions",
+            json={"ai_judge_enabled": True, "auto_reply_granted": False},
+            headers=admin_h,
+        )
         tc.patch(
             "/api/v1/ai/preferences",
-            json={"client_enabled": True, "fullscreen_enabled": False},
+            json={"fullscreen_enabled": False},
             headers=b_h,
         )
 
@@ -462,8 +499,9 @@ def test_offline_urgent_alert_flushed_on_ws_reconnect_and_error_fallback(
             assert alert_evt["data"]["level"] == "important"
             assert alert_evt["data"]["sender_id"] == a_id
 
-        # 在同一事件循环内优雅释放测试数据库引擎，避免 aiosqlite 后台关闭任务悬空
+        # 在同一事件循环内优雅释放测试数据库引擎并等待所有关闭任务完成
         tc.portal.call(test_engine.dispose)
+        tc.portal.call(asyncio.sleep, 0.05)
 
     chat_service.register_message_created_hook(None)
     ai_coordinator.reset_for_tests()
@@ -491,10 +529,14 @@ async def test_ai_error_fallback_never_sends_auto_reply(
         },
         headers=admin_h,
     )
-    await client.post(f"/api/v1/admin/ai-permissions/{bob_id}/approve", headers=admin_h)
+    await client.patch(
+        f"/api/v1/admin/users/{bob_id}/ai-permissions",
+        json={"ai_judge_enabled": True, "auto_reply_granted": True},
+        headers=admin_h,
+    )
     await client.patch(
         "/api/v1/ai/preferences",
-        json={"client_enabled": True, "auto_reply_enabled": True},
+        json={"auto_reply_enabled": True},
         headers=bob_h,
     )
 

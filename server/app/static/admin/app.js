@@ -208,32 +208,28 @@ $("ai-test-form").addEventListener("submit", async (e) => {
   }
 });
 
-// === Tab 2: 用户与 AI 审批 ===
-const STATUS_TEXT = {
-  none: "未申请",
-  pending: "待审批",
-  approved: "已授权",
-  rejected: "已拒绝",
-  revoked: "已撤销",
-};
-
+// === Tab 2: 用户与 AI 权限直控 ===
 async function loadUsers() {
   const users = await api("/api/v1/admin/users");
   $("users-tbody").innerHTML = users
     .map((u) => {
-      const badgeCls = u.ai_approval_status === "none" ? "normal" : u.ai_approval_status;
+      const judgeBadge = u.ai_judge_enabled
+        ? '<span class="badge approved">已开启</span>'
+        : '<span class="badge normal">已关闭</span>';
+      const replyBadge = u.auto_reply_granted
+        ? `<span class="badge approved">已授权</span> <span class="muted-inline">本地:${u.auto_reply_enabled ? "开" : "关"}</span>`
+        : '<span class="badge normal">未授权（客户端隐藏）</span>';
       return `
         <tr>
           <td>${u.id}</td>
           <td><strong>${escapeHtml(u.username)}</strong> <span class="muted-inline">(${escapeHtml(u.nickname)})</span>${u.role === "admin" ? ' <span class="badge info">管理员</span>' : ""}</td>
           <td>${escapeHtml(u.invite_code_used)}</td>
-          <td><span class="badge ${badgeCls}">${STATUS_TEXT[u.ai_approval_status] || u.ai_approval_status}</span></td>
-          <td>${u.ai_client_enabled ? "已开启" : "已关闭"}</td>
+          <td>${judgeBadge}</td>
+          <td>${replyBadge}</td>
           <td>
             <div class="op-group">
-              ${u.ai_approval_status !== "approved" ? `<button class="btn primary sm" onclick="reviewAi(${u.id}, 'approve')">同意 AI</button>` : ""}
-              ${u.ai_approval_status === "pending" ? `<button class="btn danger-outline sm" onclick="reviewAi(${u.id}, 'reject')">拒绝</button>` : ""}
-              ${u.ai_approval_status === "approved" && u.role !== "admin" ? `<button class="btn danger-outline sm" onclick="reviewAi(${u.id}, 'revoke')">撤销权限</button>` : ""}
+              <button class="btn ${u.ai_judge_enabled ? "ghost" : "secondary"} sm" onclick="toggleUserPerm(${u.id}, 'ai_judge_enabled', ${!u.ai_judge_enabled})">${u.ai_judge_enabled ? "关闭通知判断" : "开启通知判断"}</button>
+              <button class="btn ${u.auto_reply_granted ? "danger-outline" : "primary"} sm" onclick="toggleUserPerm(${u.id}, 'auto_reply_granted', ${!u.auto_reply_granted})">${u.auto_reply_granted ? "关闭AI回复权限" : "开启AI回复权限"}</button>
               ${u.role !== "admin" ? `<button class="btn ghost sm" onclick="resetPwd(${u.id}, '${escapeHtml(u.username)}')">重置密码</button>` : ""}
             </div>
           </td>
@@ -243,18 +239,14 @@ async function loadUsers() {
     .join("");
 }
 
-window.reviewAi = async (userId, action) => {
+window.toggleUserPerm = async (userId, field, nextValue) => {
   try {
-    let reason = "";
-    if (action === "reject" || action === "revoke") {
-      reason = prompt("可填写拒绝/撤销说明（留空使用默认文案）：") ?? "";
-    }
-    await api(`/api/v1/admin/ai-permissions/${userId}/${action}`, {
-      method: "POST",
-      body: JSON.stringify({ reason }),
+    await api(`/api/v1/admin/users/${userId}/ai-permissions`, {
+      method: "PATCH",
+      body: JSON.stringify({ [field]: nextValue }),
     });
     await loadUsers();
-    showToast("AI 权限状态已更新");
+    showToast("用户权限已更新并实时生效");
   } catch (err) {
     showToast(err.message, true);
   }
