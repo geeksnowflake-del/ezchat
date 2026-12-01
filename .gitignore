@@ -1,0 +1,37 @@
+# 环境变量（严禁提交包含真实密钥的 .env）
+.env
+.env.local
+.env.*.local
+
+# Python 虚拟环境与缓存
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# SQLite 数据库与运行数据
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+
+# Flutter / 移动端构建产物
+client/build/
+client/.dart_tool/
+client/.packages
+client/.flutter-plugins
+client/.flutter-plugins-dependencies
+*.apk
+*.aab
+
+# 系统与编辑器杂项
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
