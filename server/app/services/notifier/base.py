@@ -8,6 +8,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import Any
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 
 @dataclass
 class AlertPayload:
@@ -45,5 +47,11 @@ class NotificationProvider(ABC):
     name: str = "base"
 
     @abstractmethod
-    async def send_alert(self, user_id: int, alert: AlertPayload) -> bool:
+    async def send_alert(
+        self,
+        user_id: int,
+        alert: AlertPayload,
+        *,
+        db: AsyncSession | None = None,
+    ) -> bool:
         """向指定用户发送高优提醒；至少送达 1 台设备时返回 True。"""

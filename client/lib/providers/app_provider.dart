@@ -263,6 +263,18 @@ class AppProvider extends ChangeNotifier {
     ws.connect(baseUrl: api.baseUrl, token: newToken, deviceId: deviceId);
   }
 
+  /// 网页端（特别是 iPhone Safari PWA）点击按钮后一键订阅免费离线锁屏通知。
+  Future<void> enableWebPushNotifications() async {
+    final vapidPublicKey = await api.getWebPushVapidPublicKey();
+    final creds = await notifier.subscribeWebPush(vapidPublicKey);
+    await api.subscribeWebPush(
+      endpoint: creds.endpoint,
+      p256dh: creds.p256dh,
+      auth: creds.auth,
+    );
+    notifyListeners();
+  }
+
   Future<void> _onAuthenticated() async {
     await refreshAll();
     ws.connect(

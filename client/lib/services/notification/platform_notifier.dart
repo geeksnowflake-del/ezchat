@@ -1,5 +1,6 @@
 import '../../models/message_models.dart';
-import 'notifier_mobile.dart' if (dart.library.html) 'notifier_web.dart' as impl;
+import 'notifier_mobile.dart'
+    if (dart.library.js_interop) 'notifier_web.dart' as impl;
 
 /// 安卓提醒所需的关键系统权限体检快照。
 class AndroidPermissionStatus {
@@ -26,9 +27,52 @@ class AndroidPermissionStatus {
       (notificationGranted && batteryOptimizationIgnored && overlayGranted);
 }
 
+/// 网页端 / iPhone Safari 离线推送环境状态（用于自动展示两步引导）。
+class WebPushUiState {
+  final bool isWebPlatform;
+  final bool supported;
+  final bool isIos;
+  final bool isStandalone;
+  final bool isSecureContext;
+  final String permission; // granted / default / denied / unsupported
+
+  const WebPushUiState({
+    required this.isWebPlatform,
+    required this.supported,
+    required this.isIos,
+    required this.isStandalone,
+    required this.isSecureContext,
+    required this.permission,
+  });
+
+  const WebPushUiState.notWeb()
+      : isWebPlatform = false,
+        supported = false,
+        isIos = false,
+        isStandalone = false,
+        isSecureContext = false,
+        permission = 'unsupported';
+
+  bool get isSubscribedReady => permission == 'granted';
+  bool get needsAddToHomeScreen => isWebPlatform && isIos && !isStandalone;
+}
+
+/// 浏览器 Web Push 订阅三元组凭证。
+class WebPushCredentials {
+  final String endpoint;
+  final String p256dh;
+  final String auth;
+
+  const WebPushCredentials({
+    required this.endpoint,
+    required this.p256dh,
+    required this.auth,
+  });
+}
+
 /// 跨平台提醒适配器统一接口：
-/// - 安卓端（notifier_mobile.dart）负责低功耗前台保活、系统通知与全屏强提醒；
-/// - 网页端/Safari（notifier_web.dart）绝不加载任何安卓保活代码，预留 M5 Safari Web Push。
+/// - 安卓端（notifier_mobile.dart）：低功耗前台保活、系统通知与全屏强提醒；
+/// - 网页端/Safari（notifier_web.dart）：零保活，提供 Safari PWA 两步引导与免费 Web Push 订阅。
 abstract class PlatformNotifier {
   Future<void> initialize({
     required void Function(int senderId) onNotificationTap,
@@ -43,8 +87,14 @@ abstract class PlatformNotifier {
   /// 查询安卓端提醒权限状态（非安卓平台返回 unsupported）。
   Future<AndroidPermissionStatus> checkPermissions();
 
-  /// 请求指定权限：notification / battery / overlay。
+  /// 请求指定安卓权限：notification / battery / overlay。
   Future<void> requestPermission(String permissionType);
+
+  /// 查询网页端 / Safari PWA 当前所处步骤状态（移动端返回 notWeb）。
+  WebPushUiState getWebPushState();
+
+  /// 在用户点击按钮后申请浏览器通知权限并生成免费 Web Push 订阅凭证。
+  Future<WebPushCredentials> subscribeWebPush(String vapidPublicKey);
 }
 
 PlatformNotifier createPlatformNotifier() => impl.createPlatformNotifierImpl();

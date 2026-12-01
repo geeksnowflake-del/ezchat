@@ -150,6 +150,14 @@ class MobilePlatformNotifier implements PlatformNotifier {
         break;
     }
   }
+
+  @override
+  WebPushUiState getWebPushState() => const WebPushUiState.notWeb();
+
+  @override
+  Future<WebPushCredentials> subscribeWebPush(String vapidPublicKey) async {
+    throw UnsupportedError('移动端无需订阅浏览器 Web Push');
+  }
 }
 
 PlatformNotifier createPlatformNotifierImpl() => MobilePlatformNotifier();

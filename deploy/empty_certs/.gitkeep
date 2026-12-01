@@ -1,0 +1,2 @@
+# 占位目录说明：若 .env 中未配置宿主机 SSL 证书目录（HOST_CERT_DIR），
+# docker-compose 会只读挂载本空目录，确保本地 HTTP 测试也能一键启动不报错。

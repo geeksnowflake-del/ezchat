@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import utc_now
 from app.models.ai import AiPermission, PendingNotification
 from app.services.notifier.base import AlertPayload, NotificationProvider
+from app.services.notifier.webpush_provider import WebPushProvider
 from app.services.notifier.ws_provider import WebSocketAlertProvider
 from app.services.ws_manager import ws_manager
 
@@ -21,10 +22,13 @@ PENDING_ALERT_TTL_MINUTES = 60
 
 
 class NotificationDispatcher:
-    """多通道通知调度中心。"""
+    """多通道通知调度中心（内置安卓低功耗 WS + 苹果 Safari 免费 Web Push）。"""
 
     def __init__(self) -> None:
-        self._providers: list[NotificationProvider] = [WebSocketAlertProvider()]
+        self._providers: list[NotificationProvider] = [
+            WebSocketAlertProvider(),
+            WebPushProvider(),
+        ]
 
     def register_provider(self, provider: NotificationProvider) -> None:
         """动态注册扩展推送通道（避免重复注册同名通道）。"""
@@ -40,7 +44,7 @@ class NotificationDispatcher:
 
         for provider in self._providers:
             try:
-                ok = await provider.send_alert(user_id, alert)
+                ok = await provider.send_alert(user_id, alert, db=db)
                 if ok:
                     any_delivered = True
                     if provider.name == "websocket_alert":

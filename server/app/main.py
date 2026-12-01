@@ -13,11 +13,12 @@ from fastapi.staticfiles import StaticFiles
 
 from app.core.config import get_settings
 from app.core.database import engine, init_db, seed_initial_data
-from app.routers import admin, ai_user, auth, friends, messages, ws
+from app.routers import admin, ai_user, auth, friends, messages, push, ws
 from app.services import chat_service
 from app.services.ai_evaluator import ai_coordinator
 
 ADMIN_STATIC_DIR = Path(__file__).resolve().parent / "static" / "admin"
+WEB_APP_STATIC_DIR = Path(__file__).resolve().parent / "static" / "app"
 
 
 @asynccontextmanager
@@ -62,6 +63,7 @@ def create_app(*, enable_lifespan: bool = True) -> FastAPI:
     app.include_router(friends.router)
     app.include_router(messages.router)
     app.include_router(ai_user.router)
+    app.include_router(push.router)
     app.include_router(admin.router)
     app.include_router(ws.router)
 
@@ -71,6 +73,14 @@ def create_app(*, enable_lifespan: bool = True) -> FastAPI:
             "/admin",
             StaticFiles(directory=str(ADMIN_STATIC_DIR), html=True),
             name="admin_ui",
+        )
+
+    # 挂载预编译后的 Flutter Web 苹果 Safari 网页端（访问 /app/，部署免编译）
+    if WEB_APP_STATIC_DIR.exists():
+        app.mount(
+            "/app",
+            StaticFiles(directory=str(WEB_APP_STATIC_DIR), html=True),
+            name="flutter_web_app",
         )
 
     return app

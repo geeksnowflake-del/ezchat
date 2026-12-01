@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/app_provider.dart';
+import '../services/notification/platform_notifier.dart';
 import 'android_permissions_page.dart';
 
 /// 设置页：
@@ -202,19 +203,20 @@ class _SettingsPageState extends State<SettingsPage> {
         Card(
           child: Column(
             children: [
-              SwitchListTile(
-                secondary: const Icon(Icons.notifications_active_outlined),
-                title: const Text('允许紧急消息全屏强提醒'),
-                subtitle: const Text('关闭后，紧急消息将仅以普通通知栏提醒'),
-                value: status.fullscreenEnabled,
-                onChanged: (val) async {
-                  try {
-                    await provider.updatePreferences(fullscreenEnabled: val);
-                  } catch (e) {
-                    _toast('$e');
-                  }
-                },
-              ),
+              if (!kIsWeb)
+                SwitchListTile(
+                  secondary: const Icon(Icons.notifications_active_outlined),
+                  title: const Text('允许紧急消息全屏强提醒'),
+                  subtitle: const Text('关闭后，紧急消息将仅以普通通知栏提醒'),
+                  value: status.fullscreenEnabled,
+                  onChanged: (val) async {
+                    try {
+                      await provider.updatePreferences(fullscreenEnabled: val);
+                    } catch (e) {
+                      _toast('$e');
+                    }
+                  },
+                ),
               if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
                 const Divider(height: 1),
                 ListTile(
@@ -229,6 +231,18 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                 ),
               ],
+              if (kIsWeb)
+                _SafariWebPushGuide(
+                  webState: provider.notifier.getWebPushState(),
+                  onSubscribe: () async {
+                    try {
+                      await provider.enableWebPushNotifications();
+                      _toast('离线锁屏通知已开启（0 后台耗电）');
+                    } catch (e) {
+                      _toast('$e');
+                    }
+                  },
+                ),
             ],
           ),
         ),
@@ -307,6 +321,94 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 网页端 / iPhone Safari 离线锁屏通知两步引导组件（完全不提及 AI，0 后台耗电）。
+class _SafariWebPushGuide extends StatelessWidget {
+  final WebPushUiState webState;
+  final Future<void> Function() onSubscribe;
+
+  const _SafariWebPushGuide({
+    required this.webState,
+    required this.onSubscribe,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (!webState.isSecureContext) {
+      return const ListTile(
+        leading: Icon(Icons.lock_outline, color: Colors.orange),
+        title: Text('需要 HTTPS 才能开启锁屏通知'),
+        subtitle: Text('请使用带 SSL 证书的 https:// 地址访问本页面'),
+      );
+    }
+
+    if (webState.needsAddToHomeScreen) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.ios_share, color: Color(0xFF2563EB)),
+                SizedBox(width: 8),
+                Text(
+                  '开启 iPhone 离线锁屏通知（第 1/2 步）',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+              ],
+            ),
+            SizedBox(height: 8),
+            Text(
+              '1. 点击 Safari 底部中间的「分享按钮」\n'
+              '2. 向下滑选择「添加到主屏幕」\n'
+              '3. 返回桌面，点击新出现的 EzChat 图标重新打开即可开启通知',
+              style: TextStyle(fontSize: 13, height: 1.5, color: Colors.black87),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (webState.isSubscribedReady) {
+      return ListTile(
+        leading: const Icon(Icons.notifications_active, color: Colors.green),
+        title: const Text('已开启离线锁屏消息通知'),
+        subtitle: const Text('关闭网页也能收到重要消息推送，0 后台耗电'),
+        trailing: TextButton(
+          onPressed: onSubscribe,
+          child: const Text('重新同步'),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            '开启离线锁屏消息通知（最后一步）',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            '开启后，即使关闭本页面，收到重要或紧急消息也会直接弹出到手机锁屏（0 后台耗电）。',
+            style: TextStyle(fontSize: 13, color: Colors.black54),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: webState.supported ? onSubscribe : null,
+            icon: const Icon(Icons.notifications_outlined),
+            label: Text(
+              webState.supported ? '点击允许锁屏消息通知' : '当前浏览器不支持网页推送',
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

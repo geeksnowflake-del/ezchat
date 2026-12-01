@@ -1,16 +1,44 @@
 import 'package:ezchat_client/core/storage.dart';
 import 'package:ezchat_client/core/url_helper.dart';
+import 'package:ezchat_client/models/message_models.dart';
 import 'package:ezchat_client/models/user_models.dart';
 import 'package:ezchat_client/pages/login_page.dart';
 import 'package:ezchat_client/pages/settings_page.dart';
 import 'package:ezchat_client/providers/app_provider.dart';
 import 'package:ezchat_client/services/api_client.dart';
-import 'package:ezchat_client/services/notification/notifier_web.dart';
+import 'package:ezchat_client/services/notification/platform_notifier.dart';
 import 'package:ezchat_client/services/ws_service.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _TestPlatformNotifier implements PlatformNotifier {
+  @override
+  Future<void> initialize({
+    required void Function(int senderId) onNotificationTap,
+  }) async {}
+
+  @override
+  Future<void> syncBackgroundGuard({required bool shouldRun}) async {}
+
+  @override
+  Future<void> showAlert(AlertEvent alert) async {}
+
+  @override
+  Future<AndroidPermissionStatus> checkPermissions() async =>
+      const AndroidPermissionStatus.unsupported();
+
+  @override
+  Future<void> requestPermission(String permissionType) async {}
+
+  @override
+  WebPushUiState getWebPushState() => const WebPushUiState.notWeb();
+
+  @override
+  Future<WebPushCredentials> subscribeWebPush(String vapidPublicKey) async =>
+      const WebPushCredentials(endpoint: '', p256dh: '', auth: '');
+}
 
 Future<AppProvider> _createTestProvider({
   required AiClientStatus aiStatus,
@@ -23,7 +51,7 @@ Future<AppProvider> _createTestProvider({
     storage: storage,
     api: ApiClient(),
     ws: WsService(),
-    notifier: WebPlatformNotifier(),
+    notifier: _TestPlatformNotifier(),
   );
   provider.initialized = true;
   provider.currentUser = UserProfile(

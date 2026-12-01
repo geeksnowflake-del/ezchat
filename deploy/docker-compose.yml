@@ -1,0 +1,21 @@
+services:
+  ezchat-server:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    container_name: ezchat-server
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      - DATABASE_PATH=/app/data/ezchat.db
+      - APP_HOST=0.0.0.0
+    ports:
+      # 端口由 deploy/setup.sh 自动从 18443 起探测空闲高位端口并锁定在 .env，绝不碰 80/443/8443
+      - "${APP_PORT:-18443}:${APP_PORT:-18443}"
+    volumes:
+      # SQLite 数据持久化到宿主机 ./data 目录，升级镜像不丢聊天记录
+      - ../data:/app/data
+      # 可选只读挂载宿主机现有 SSL 证书目录（直接给 Uvicorn 用，免配 Nginx/Caddy）
+      - ${HOST_CERT_DIR:-./empty_certs}:/app/certs:ro
+    mem_limit: 512m

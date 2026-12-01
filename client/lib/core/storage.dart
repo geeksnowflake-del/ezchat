@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
@@ -17,7 +18,15 @@ class AppStorage {
     return AppStorage(prefs);
   }
 
-  String get serverUrl => _prefs.getString(_kServerUrl) ?? 'http://127.0.0.1:8000';
+  /// 网页版（如 Safari PWA）默认自动识别当前打开的服务器域名与端口，省去亲友手动输入。
+  String get serverUrl {
+    final saved = _prefs.getString(_kServerUrl);
+    if (saved != null && saved.isNotEmpty) return saved;
+    if (kIsWeb && Uri.base.hasAuthority) {
+      return Uri.base.origin;
+    }
+    return 'http://127.0.0.1:8000';
+  }
   Future<void> setServerUrl(String url) => _prefs.setString(_kServerUrl, url);
 
   String? get token => _prefs.getString(_kToken);

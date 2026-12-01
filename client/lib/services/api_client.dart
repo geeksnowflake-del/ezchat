@@ -288,4 +288,24 @@ class ApiClient {
         }),
         (d) => AiClientStatus.fromJson(d as Map<String, dynamic>),
       );
+
+  // === Safari / 浏览器 Web Push 订阅 ===
+  Future<String> getWebPushVapidPublicKey() => _run(
+        () => _dio.get('/api/v1/push/web/vapid-public-key'),
+        (d) => (d as Map<String, dynamic>)['public_key'] as String,
+      );
+
+  Future<void> subscribeWebPush({
+    required String endpoint,
+    required String p256dh,
+    required String auth,
+  }) =>
+      _run(
+        () => _dio.post('/api/v1/push/web/subscribe', data: {
+          'endpoint': endpoint,
+          'p256dh': p256dh,
+          'auth': auth,
+        }),
+        (_) {},
+      );
 }
