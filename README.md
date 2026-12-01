@@ -35,21 +35,17 @@ cd server
 - **管理员后台**：`http://127.0.0.1:8000/admin/`（默认账号 `admin`，密码 `admin123456`，默认可复用邀请码 `EZCHAT2026`）
 - **网页版聊天端**：`http://127.0.0.1:8000/app/`（如修改过客户端代码，运行 `./deploy/build_web.sh` 即可重新同步）
 
-### 2. 部署到 2C2G 服务器（从 GitHub 一键克隆，绝不占用 80 / 443 / 8443）
+### 2. 部署到 2C2G 服务器（从 GitHub Release 发行版一键安装，绝不占用 80 / 443 / 8443）
 
-> 仓库内已经内置了预编译好的 Safari 网页端成品（`server/app/static/app/`），**服务器无需编译前端，也不依赖海外 CDN**。
+> 每次推送代码到 GitHub 后，Actions 会自动把 **服务端 + 云端预编译的 Safari 网页端 + 部署脚本** 打包发布到 **Releases (`latest`)**，服务器完全不需要装 Git 或编译前端！
 
-1. 先把本仓库推送到你自己的 GitHub 仓库（公开或私有均可）。
-2. 登录你的 2C2G 服务器，直接从 GitHub 克隆代码：
+1. 登录你的 2C2G 服务器，执行**一条命令**从发行版下载并安装（已自动保留原有 `.env` 与 `data/` 聊天记录，**首次安装和以后升级都是同一条命令**）：
    ```bash
-   git clone https://github.com/<你的用户名>/<你的仓库名>.git ezchat
-   cd ezchat
+   curl -fsSL https://raw.githubusercontent.com/geeksnowflake-del/ezchat/main/deploy/install_from_release.sh | bash
    ```
-   *(如果是私有仓库，可配置 SSH 密钥或使用 GitHub Personal Access Token 克隆。)*
-3. 复制并修改配置文件 `.env`：
+2. 首次安装后编辑配置 `.env`：
    ```bash
-   cp .env.example .env
-   nano .env
+   nano ~/ezchat/.env
    ```
    > **复用你服务器现有的 SSL 证书**（例如 `sslip.io` / `nip.io` 域名证书，无需 Nginx/Caddy，绝不碰 443）：  
    > 在 `.env` 中填入：
@@ -57,24 +53,19 @@ cd server
    > - `HOST_CERT_DIR=/你的证书所在目录`（如 `/etc/letsencrypt/live/你的域名`）
    > - `SSL_CERTFILE=/app/certs/fullchain.pem`
    > - `SSL_KEYFILE=/app/certs/privkey.pem`
-4. 一键自动探测空闲高位端口并启动：
+3. 一键自动探测空闲高位端口并启动：
    ```bash
-   ./deploy/setup.sh
+   cd ~/ezchat && ./deploy/setup.sh
    ```
    脚本会自动避开 `80 / 443 / 8080 / 8443`，从 `18443` 起寻找第一个空闲 TCP 端口、**锁死写进 `.env`**，并在终端打印需要去云防火墙放行的 TCP 端口号。
-5. 平时随时查看当前监听端口与内存占用：
+4. 平时随时查看当前监听端口与内存占用：
    ```bash
-   ./deploy/status.sh
+   ~/ezchat/deploy/status.sh
    ```
-6. 以后更新版本（超级省心）：
-   ```bash
-   git pull && ./deploy/setup.sh
-   ```
-   *(若你在本机修改了 `client/` 前端代码，推送 GitHub 前先运行一次 `./deploy/build_web.sh` 刷新预编译网页成品即可。)*
 
 ### 3. 获取安卓安装包（APK）—— 无需本机装 Android Studio
 
-将本仓库推送到你的 GitHub（私有仓库也可），打开 GitHub 页面的 **Actions → Build Android APK & Safari Web Bundle**，点击 **Run workflow**（或每次推送 `client/` 修改时自动触发），几分钟后在页面底部 **Artifacts** 直接下载 `ezchat-android-apk`（即成品 `app-release.apk`），发给亲友安装即可！
+每次推送代码后，等待 GitHub Actions 运行变绿，直接打开仓库右侧的 **Releases（发行版）** 页面即可下载 **`ezchat-android.apk`**，发给亲友直接安装（甚至不用登录 GitHub）！
 
 ### 4. iPhone 亲友使用步骤（免开发者账号，免费锁屏通知）
 

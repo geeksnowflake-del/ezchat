@@ -1,12 +1,12 @@
-name: Build Android APK & Safari Web Bundle
+name: Build & Publish EzChat Release
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - "client/**"
-      - ".github/workflows/build-android-apk.yml"
+
+permissions:
+  contents: write
 
 jobs:
   build-android:
@@ -16,11 +16,11 @@ jobs:
       - name: 拉取代码
         uses: actions/checkout@v4
 
-      - name: 配置 Java 17
+      - name: 配置 Java 21（Gradle 9 / AGP 9 必需）
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - name: 安装 Flutter 稳定版
         uses: subosito/flutter-action@v2
@@ -28,7 +28,7 @@ jobs:
           channel: stable
           cache: true
 
-      - name: 安装依赖并执行静态检查与测试
+      - name: 静态检查与单元测试
         working-directory: client
         run: |
           flutter pub get
@@ -39,15 +39,15 @@ jobs:
         working-directory: client
         run: flutter build apk --release
 
-      - name: 上传 APK 供直接下载安装
+      - name: 暂存 APK 产物
         uses: actions/upload-artifact@v4
         with:
           name: ezchat-android-apk
           path: client/build/app/outputs/flutter-apk/app-release.apk
-          retention-days: 30
+          retention-days: 14
 
-  build-web:
-    name: 编译苹果 Safari 网页端 (Flutter Web PWA)
+  build-server-bundle:
+    name: 打包服务端 + 预编译 Safari 网页端发行包
     runs-on: ubuntu-latest
     steps:
       - name: 拉取代码
@@ -59,15 +59,64 @@ jobs:
           channel: stable
           cache: true
 
-      - name: 编译 Flutter Web (/app/)
+      - name: 预编译 Flutter Web (/app/) 并瘦身
         working-directory: client
         run: |
           flutter pub get
           flutter build web --release --base-href /app/
+          find build/web -type f \( -name "*.symbols" -o -name "*.map" \) -delete
 
-      - name: 上传网页成品包
+      - name: 组装服务端发行版压缩包 (ezchat-server-bundle.tar.gz)
+        run: |
+          mkdir -p release_stage/server/app/static/app
+          cp -r server/app server/pyproject.toml server/uv.lock server/.python-version server/run.py server/Dockerfile release_stage/server/
+          cp -r client/build/web/* release_stage/server/app/static/app/
+          cp -r deploy release_stage/
+          cp .env.example README.md release_stage/
+          chmod +x release_stage/deploy/*.sh
+          tar -czf ezchat-server-bundle.tar.gz -C release_stage .
+          ls -lh ezchat-server-bundle.tar.gz
+
+      - name: 暂存服务端发行包
         uses: actions/upload-artifact@v4
         with:
-          name: ezchat-safari-web-app
-          path: client/build/web/
-          retention-days: 30
+          name: ezchat-server-bundle
+          path: ezchat-server-bundle.tar.gz
+          retention-days: 14
+
+  publish-release:
+    name: 自动发布到 GitHub Releases (latest)
+    needs: [build-android, build-server-bundle]
+    runs-on: ubuntu-latest
+    steps:
+      - name: 下载 APK 产物
+        uses: actions/download-artifact@v4
+        with:
+          name: ezchat-android-apk
+          path: dist
+
+      - name: 下载服务端发行包
+        uses: actions/download-artifact@v4
+        with:
+          name: ezchat-server-bundle
+          path: dist
+
+      - name: 重命名安装包便于亲友识别
+        run: mv dist/app-release.apk dist/ezchat-android.apk
+
+      - name: 更新 latest 发行版并上传成品
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: EzChat 最新自动构建版 (latest)
+          make_latest: true
+          body: |
+            ### 成品下载说明
+            - **安卓安装包**：直接下载 `ezchat-android.apk` 发给亲友安装即可。
+            - **2C2G 服务器一键安装/更新**（已内置最新 Safari 网页端，无需编译）：
+              ```bash
+              curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/deploy/install_from_release.sh | bash
+              ```
+          files: |
+            dist/ezchat-android.apk
+            dist/ezchat-server-bundle.tar.gz
