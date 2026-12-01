@@ -1,4 +1,5 @@
 // 极简 Safari / 浏览器 Web Push 桥接脚本（供 Flutter Web 通过 dart:js_interop 调用）
+// 关键修复：将 ezchat_push_sw.js 注册到独立子作用域 ./ezchat-push/，避免与 Flutter 自带 SW 抢地盘被覆盖！
 (function () {
   function urlBase64ToUint8Array(base64String) {
     const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -32,6 +33,19 @@
     );
   }
 
+  function waitUntilActive(reg) {
+    if (reg.active) return Promise.resolve(reg);
+    const worker = reg.installing || reg.waiting;
+    if (!worker) return Promise.resolve(reg);
+    return new Promise((resolve) => {
+      worker.addEventListener('statechange', function () {
+        if (worker.state === 'activated') {
+          resolve(reg);
+        }
+      });
+    });
+  }
+
   window.ezchatGetPushStatusJson = function () {
     const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
     return JSON.stringify({
@@ -51,8 +65,12 @@
     if (permission !== 'granted') {
       throw new Error('你拒绝了通知权限，请在系统设置中重新允许通知');
     }
-    const reg = await navigator.serviceWorker.register('./ezchat_push_sw.js');
-    await navigator.serviceWorker.ready;
+
+    // 注册在独立子作用域 ./ezchat-push/，彻底与 Flutter 的 ./ Service Worker 隔离
+    const reg = await navigator.serviceWorker.register('./ezchat_push_sw.js', {
+      scope: './ezchat-push/',
+    });
+    await waitUntilActive(reg);
 
     let sub = await reg.pushManager.getSubscription();
     if (!sub) {

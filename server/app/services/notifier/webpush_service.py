@@ -11,12 +11,12 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import get_settings
 from app.core.security import decrypt_secret, encrypt_secret
 from app.models.ai import SystemSetting, WebPushSubscription
 
 _VAPID_PUB_KEY = "vapid_public_key"
 _VAPID_PRIV_KEY = "vapid_private_key_encrypted"
-_VAPID_SUBJECT = "mailto:admin@ezchat.local"
 
 
 def _generate_vapid_keypair() -> tuple[str, str]:
@@ -37,6 +37,7 @@ def _generate_vapid_keypair() -> tuple[str, str]:
 
 async def get_or_create_vapid_keys(db: AsyncSession) -> tuple[str, str, str]:
     """返回 (public_key_b64, private_key_pem, subject)；若尚未初始化则自动生成并保存。"""
+    subject = get_settings().vapid_subject.strip() or "mailto:geeksnowflake@gmail.com"
     res = await db.execute(
         select(SystemSetting).where(
             SystemSetting.key.in_([_VAPID_PUB_KEY, _VAPID_PRIV_KEY])
@@ -47,7 +48,7 @@ async def get_or_create_vapid_keys(db: AsyncSession) -> tuple[str, str, str]:
     priv = decrypt_secret(kv.get(_VAPID_PRIV_KEY, ""))
 
     if pub and priv:
-        return pub, priv, _VAPID_SUBJECT
+        return pub, priv, subject
 
     pub, priv = _generate_vapid_keypair()
     enc_priv = encrypt_secret(priv)
@@ -60,7 +61,7 @@ async def get_or_create_vapid_keys(db: AsyncSession) -> tuple[str, str, str]:
         else:
             db.add(SystemSetting(key=key, value=val))
     await db.commit()
-    return pub, priv, _VAPID_SUBJECT
+    return pub, priv, subject
 
 
 async def upsert_web_push_subscription(

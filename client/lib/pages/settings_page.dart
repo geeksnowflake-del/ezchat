@@ -237,9 +237,18 @@ class _SettingsPageState extends State<SettingsPage> {
                   onSubscribe: () async {
                     try {
                       await provider.enableWebPushNotifications();
-                      _toast('离线锁屏通知已开启（0 后台耗电）');
+                      _toast('离线锁屏通知已同步开启（0 后台耗电）');
                     } catch (e) {
                       _toast('$e');
+                    }
+                  },
+                  onTestPush: () async {
+                    _toast('已触发测试：请立刻按电源键锁屏，3 秒后弹出测试通知！');
+                    try {
+                      final msg = await provider.sendTestWebPush(delaySeconds: 3);
+                      _toast(msg);
+                    } catch (e) {
+                      _toast('测试推送失败：$e');
                     }
                   },
                 ),
@@ -329,10 +338,12 @@ class _SettingsPageState extends State<SettingsPage> {
 class _SafariWebPushGuide extends StatelessWidget {
   final WebPushUiState webState;
   final Future<void> Function() onSubscribe;
+  final Future<void> Function() onTestPush;
 
   const _SafariWebPushGuide({
     required this.webState,
     required this.onSubscribe,
+    required this.onTestPush,
   });
 
   @override
@@ -374,13 +385,51 @@ class _SafariWebPushGuide extends StatelessWidget {
     }
 
     if (webState.isSubscribedReady) {
-      return ListTile(
-        leading: const Icon(Icons.notifications_active, color: Colors.green),
-        title: const Text('已开启离线锁屏消息通知'),
-        subtitle: const Text('关闭网页也能收到重要消息推送，0 后台耗电'),
-        trailing: TextButton(
-          onPressed: onSubscribe,
-          child: const Text('重新同步'),
+      return Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Row(
+              children: [
+                Icon(Icons.notifications_active, color: Colors.green),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '已开启离线锁屏消息通知',
+                        style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
+                      ),
+                      Text(
+                        '关闭网页也能收到重要消息推送，0 后台耗电',
+                        style: TextStyle(fontSize: 12, color: Colors.black54),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: onSubscribe,
+                    child: const Text('重新同步订阅'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: FilledButton.tonal(
+                    onPressed: onTestPush,
+                    child: const Text('3秒后测试锁屏通知'),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       );
     }

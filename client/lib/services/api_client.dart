@@ -308,4 +308,11 @@ class ApiClient {
         }),
         (_) {},
       );
+
+  Future<String> sendTestWebPush({int delaySeconds = 3}) => _run(
+        () => _dio.post('/api/v1/push/web/test', data: {
+          'delay_seconds': delaySeconds,
+        }),
+        (d) => (d as Map<String, dynamic>)['message'] as String? ?? '已发出测试通知',
+      );
 }

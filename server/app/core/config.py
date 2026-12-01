@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     ssl_certfile: str = ""
     ssl_keyfile: str = ""
 
+    # 免费 Web Push (VAPID) 联系名片（苹果推送要求标准公网邮箱或 https 地址，不可用 .local）
+    vapid_subject: str = "mailto:geeksnowflake@gmail.com"
+
     model_config = SettingsConfigDict(
         env_file=str(PROJECT_ROOT / ".env"),
         env_file_encoding="utf-8",

@@ -275,6 +275,11 @@ class AppProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 向当前账号绑定的 Safari / 浏览器发送一条延迟测试锁屏通知（默认 3 秒，方便顺手锁屏验收）。
+  Future<String> sendTestWebPush({int delaySeconds = 3}) {
+    return api.sendTestWebPush(delaySeconds: delaySeconds);
+  }
+
   Future<void> _onAuthenticated() async {
     await refreshAll();
     ws.connect(

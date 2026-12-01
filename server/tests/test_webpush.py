@@ -109,6 +109,18 @@ async def test_webpush_provider_sends_and_cleans_410_stale_subscriptions(
         sent_endpoints: list[str] = []
 
         def _fake_webpush(**kwargs: Any) -> None:
+            # 严格校验传入 pywebpush 的确实是已解析好的 Vapid 对象，且 subject 不含 .local
+            from py_vapid import Vapid01
+
+            assert isinstance(kwargs["vapid_private_key"], Vapid01)
+            claims = kwargs["vapid_claims"]
+            assert ".local" not in claims["sub"]
+            # 验证真实 VAPID 签名计算不会报错
+            signed = kwargs["vapid_private_key"].sign(
+                {"sub": claims["sub"], "aud": "https://web.push.apple.com"}
+            )
+            assert "Authorization" in signed
+
             ep = kwargs["subscription_info"]["endpoint"]
             if "stale-device" in ep:
                 raise WebPushException("Gone", response=SimpleNamespace(status_code=410))
