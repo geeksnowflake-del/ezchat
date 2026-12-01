@@ -20,13 +20,12 @@ data/
 *.db-shm
 *.sqlite3
 
-# Flutter / 移动端构建产物（预编译后的 Web 产物通过 deploy/build_web.sh 生成，不进 Git 仓库）
+# Flutter / 移动端构建产物（server/app/static/app/ 保留预编译成品以支持服务器直接 git clone 一键部署）
 client/build/
 client/.dart_tool/
 client/.packages
 client/.flutter-plugins
 client/.flutter-plugins-dependencies
-server/app/static/app/
 *.apk
 *.aab
 

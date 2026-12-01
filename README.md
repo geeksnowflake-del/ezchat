@@ -35,10 +35,18 @@ cd server
 - **管理员后台**：`http://127.0.0.1:8000/admin/`（默认账号 `admin`，密码 `admin123456`，默认可复用邀请码 `EZCHAT2026`）
 - **网页版聊天端**：`http://127.0.0.1:8000/app/`（如修改过客户端代码，运行 `./deploy/build_web.sh` 即可重新同步）
 
-### 2. 部署到 2C2G 服务器（绝不占用 80 / 443 / 8443）
+### 2. 部署到 2C2G 服务器（从 GitHub 一键克隆，绝不占用 80 / 443 / 8443）
 
-1. 先在本机执行 `./deploy/build_web.sh`（预编译 Safari 网页端，避免在 2C2G 上吃内存编译）。
-2. 将项目代码上传到服务器（含生成的 `server/app/static/app/`），首次部署前按需配置 `.env`：
+> 仓库内已经内置了预编译好的 Safari 网页端成品（`server/app/static/app/`），**服务器无需编译前端，也不依赖海外 CDN**。
+
+1. 先把本仓库推送到你自己的 GitHub 仓库（公开或私有均可）。
+2. 登录你的 2C2G 服务器，直接从 GitHub 克隆代码：
+   ```bash
+   git clone https://github.com/<你的用户名>/<你的仓库名>.git ezchat
+   cd ezchat
+   ```
+   *(如果是私有仓库，可配置 SSH 密钥或使用 GitHub Personal Access Token 克隆。)*
+3. 复制并修改配置文件 `.env`：
    ```bash
    cp .env.example .env
    nano .env
@@ -49,15 +57,20 @@ cd server
    > - `HOST_CERT_DIR=/你的证书所在目录`（如 `/etc/letsencrypt/live/你的域名`）
    > - `SSL_CERTFILE=/app/certs/fullchain.pem`
    > - `SSL_KEYFILE=/app/certs/privkey.pem`
-3. 一键自动探测空闲高位端口并启动：
+4. 一键自动探测空闲高位端口并启动：
    ```bash
    ./deploy/setup.sh
    ```
    脚本会自动避开 `80 / 443 / 8080 / 8443`，从 `18443` 起寻找第一个空闲 TCP 端口、**锁死写进 `.env`**，并在终端打印需要去云防火墙放行的 TCP 端口号。
-4. 平时随时查看当前监听端口与内存占用：
+5. 平时随时查看当前监听端口与内存占用：
    ```bash
    ./deploy/status.sh
    ```
+6. 以后更新版本（超级省心）：
+   ```bash
+   git pull && ./deploy/setup.sh
+   ```
+   *(若你在本机修改了 `client/` 前端代码，推送 GitHub 前先运行一次 `./deploy/build_web.sh` 刷新预编译网页成品即可。)*
 
 ### 3. 获取安卓安装包（APK）—— 无需本机装 Android Studio
 
