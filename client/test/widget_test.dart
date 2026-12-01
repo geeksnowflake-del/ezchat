@@ -192,12 +192,9 @@ void main() {
       ),
       'https://gh-proxy.com/https://github.com/a/b.apk',
     );
-    final info = RemoteReleaseInfo.fromJson({
-      'build_number': 12,
-      'version_name': '1.0.12',
-      'apk_url': 'https://github.com/a/b.apk',
-      'notes': '新版更新',
-    });
+    final info = AppUpdater.parseReleaseData(
+      '{"build_number": 12, "version_name": "1.0.12", "apk_url": "https://github.com/a/b.apk", "notes": "新版更新"}',
+    );
     expect(info.buildNumber, 12);
     expect(info.versionName, '1.0.12');
   });

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -71,6 +73,15 @@ class AppUpdater {
     }
   }
 
+  /// 解析 version.json 响应（兼容 Map 或 GitHub octet-stream 返回的原始 JSON 字符串）。
+  static RemoteReleaseInfo parseReleaseData(dynamic raw) {
+    final decoded = raw is String ? jsonDecode(raw) : raw;
+    if (decoded is Map<String, dynamic>) {
+      return RemoteReleaseInfo.fromJson(decoded);
+    }
+    throw Exception('版本描述文件格式异常，请稍后重试');
+  }
+
   /// 拉取 GitHub Release 最新版本信息（不走受限流的 GitHub API）。
   static Future<RemoteReleaseInfo> checkLatestRelease({
     String mirrorPrefix = '',
@@ -79,16 +90,13 @@ class AppUpdater {
       BaseOptions(
         connectTimeout: const Duration(seconds: 12),
         receiveTimeout: const Duration(seconds: 15),
-        responseType: ResponseType.json,
+        // GitHub Release 资产返回 application/octet-stream，必须用 plain 读取后手动 jsonDecode
+        responseType: ResponseType.plain,
       ),
     );
     final url = applyMirrorPrefix(defaultVersionJsonUrl, mirrorPrefix);
-    final resp = await dio.get<dynamic>(url);
-    final data = resp.data;
-    if (data is Map<String, dynamic>) {
-      return RemoteReleaseInfo.fromJson(data);
-    }
-    throw Exception('版本描述文件格式异常，请稍后重试');
+    final resp = await dio.get<String>(url);
+    return parseReleaseData(resp.data);
   }
 
   /// 流式下载最新 APK 到应用专属缓存目录，回调实时进度。
