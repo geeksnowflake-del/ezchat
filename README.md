@@ -48,11 +48,11 @@ cd server
    nano ~/ezchat/.env
    ```
    > **复用你服务器现有的 SSL 证书**（例如 `sslip.io` / `nip.io` 域名证书，无需 Nginx/Caddy，绝不碰 443）：  
-   > 在 `.env` 中填入：
+   > 在 `.env` 中填入（若使用 Docker 挂载 Let's Encrypt，**必须挂载整个 `/etc/letsencrypt` 目录**，否则 `live/` 下的相对软链接会失效）：
    > - `ADMIN_PASSWORD=你的强密码`
-   > - `HOST_CERT_DIR=/你的证书所在目录`（如 `/etc/letsencrypt/live/你的域名`）
-   > - `SSL_CERTFILE=/app/certs/fullchain.pem`
-   > - `SSL_KEYFILE=/app/certs/privkey.pem`
+   > - `HOST_CERT_DIR=/etc/letsencrypt`
+   > - `SSL_CERTFILE=/app/certs/live/<你的域名>/fullchain.pem`
+   > - `SSL_KEYFILE=/app/certs/live/<你的域名>/privkey.pem`
 3. 一键自动探测空闲高位端口并启动：
    ```bash
    cd ~/ezchat && ./deploy/setup.sh

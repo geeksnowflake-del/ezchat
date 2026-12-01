@@ -187,6 +187,13 @@ async def evaluate_with_llm(
         )
     except Exception as exc:
         latency_ms = int((time.perf_counter() - start_ts) * 1000)
+        if isinstance(exc, (TimeoutError, asyncio.TimeoutError)):
+            err_text = (
+                f"请求超时（超过 {cfg.ai_timeout_seconds} 秒），"
+                "建议在后台适当调大超时时间或降低推理强度"
+            )
+        else:
+            err_text = str(exc).strip() or type(exc).__name__
         return EvaluationOutcome(
             level=cfg.ai_fallback_level,
             reason="AI 服务超时或返回异常，已按安全兜底策略处理",
@@ -195,7 +202,7 @@ async def evaluate_with_llm(
             reasoning_effort=used_effort,
             latency_ms=latency_ms,
             is_fallback=True,
-            error_message=str(exc)[:400],
+            error_message=err_text[:400],
         )
     finally:
         await client.close()

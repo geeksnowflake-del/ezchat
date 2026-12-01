@@ -50,7 +50,7 @@ _DEFAULT_MAP: dict[str, str] = {
     "openai_reasoning_effort": "none",
     "ai_system_prompt": DEFAULT_SYSTEM_PROMPT,
     "ai_auto_reply_prompt": DEFAULT_AUTO_REPLY_PROMPT,
-    "ai_timeout_seconds": "10",
+    "ai_timeout_seconds": "30",
     "ai_fallback_level": "important",
     "ai_debounce_seconds": "6",
     "ai_debounce_max_seconds": "20",
@@ -76,7 +76,7 @@ async def load_runtime_ai_config(db: AsyncSession) -> RuntimeAiConfig:
         else "none",
         ai_system_prompt=kv["ai_system_prompt"] or DEFAULT_SYSTEM_PROMPT,
         ai_auto_reply_prompt=kv["ai_auto_reply_prompt"] or DEFAULT_AUTO_REPLY_PROMPT,
-        ai_timeout_seconds=_safe_int(kv["ai_timeout_seconds"], default=10, low=3, high=60),
+        ai_timeout_seconds=_safe_int(kv["ai_timeout_seconds"], default=30, low=3, high=120),
         ai_fallback_level=kv["ai_fallback_level"]
         if kv["ai_fallback_level"] in ("normal", "important")
         else "important",

@@ -38,7 +38,7 @@ class AiConfigUpdateRequest(BaseModel):
     openai_reasoning_effort: ReasoningEffort | None = None
     ai_system_prompt: str | None = Field(default=None, max_length=6000)
     ai_auto_reply_prompt: str | None = Field(default=None, max_length=6000)
-    ai_timeout_seconds: int | None = Field(default=None, ge=3, le=60)
+    ai_timeout_seconds: int | None = Field(default=None, ge=3, le=120)
     ai_fallback_level: FallbackLevel | None = None
     ai_debounce_seconds: int | None = Field(default=None, ge=0, le=30)
     ai_debounce_max_seconds: int | None = Field(default=None, ge=1, le=120)

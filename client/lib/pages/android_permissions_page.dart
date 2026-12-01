@@ -12,14 +12,30 @@ class AndroidPermissionsPage extends StatefulWidget {
   State<AndroidPermissionsPage> createState() => _AndroidPermissionsPageState();
 }
 
-class _AndroidPermissionsPageState extends State<AndroidPermissionsPage> {
+class _AndroidPermissionsPageState extends State<AndroidPermissionsPage>
+    with WidgetsBindingObserver {
   AndroidPermissionStatus _status = const AndroidPermissionStatus.unsupported();
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 用户在系统设置里授完权按返回键回到 App 时，自动刷新绿色勾选状态
+    if (state == AppLifecycleState.resumed) {
+      _refresh();
+    }
   }
 
   Future<void> _refresh() async {
@@ -72,6 +88,12 @@ class _AndroidPermissionsPageState extends State<AndroidPermissionsPage> {
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
+                  onPressed: () => _request('app_settings'),
+                  icon: const Icon(Icons.settings_applications_outlined),
+                  label: const Text('打开系统应用详情（自启动 / Android 14+ 全屏通知）'),
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(
                   onPressed: _refresh,
                   icon: const Icon(Icons.refresh),
                   label: const Text('重新检测权限状态'),

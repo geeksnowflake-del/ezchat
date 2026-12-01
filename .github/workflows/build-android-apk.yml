@@ -35,9 +35,32 @@ jobs:
           flutter analyze
           flutter test
 
-      - name: 编译 Release 安卓 APK
+      - name: 还原固定安卓正式签名（从 GitHub Secrets 读取）
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PWD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PWD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$STORE_PWD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PWD" ]; then
+            echo "$KEYSTORE_B64" | tr -d '\n\r ' | base64 -d > client/android/app/release-keystore.p12
+            cat << EOF > client/android/key.properties
+          storePassword=$STORE_PWD
+          keyPassword=$KEY_PWD
+          keyAlias=$KEY_ALIAS
+          storeFile=release-keystore.p12
+          EOF
+            echo "✅ 已启用固定正式签名（以后所有新版 APK 均可直接覆盖安装升级）"
+          else
+            echo "⚠️ 未检测到完整的 ANDROID_KEYSTORE_* Secrets，本次回退为临时 debug 签名"
+          fi
+
+      - name: 编译 Release 安卓 APK（自动递增 versionCode 支持覆盖升级）
         working-directory: client
-        run: flutter build apk --release
+        run: |
+          flutter build apk --release \
+            --build-number=${{ github.run_number }} \
+            --build-name=1.0.${{ github.run_number }}
 
       - name: 暂存 APK 产物
         uses: actions/upload-artifact@v4
