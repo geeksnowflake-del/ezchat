@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.pool import NullPool
 
 from app.core.config import get_settings
 
@@ -32,7 +33,11 @@ def create_engine_and_sessionmaker(
 ) -> tuple[AsyncEngine, async_sessionmaker[AsyncSession]]:
     """创建异步数据库引擎与会话工厂（测试时可传入独立临时库路径）。"""
     url = database_url or get_settings().sqlalchemy_database_url()
-    engine = create_async_engine(url, echo=False, future=True)
+    # 本地文件 SQLite 使用 NullPool：每次事务结束立刻释放 aiosqlite 后台线程，避免退出阻塞与锁争用
+    engine_kwargs: dict[str, object] = {"echo": False, "future": True}
+    if ":memory:" not in url:
+        engine_kwargs["poolclass"] = NullPool
+    engine = create_async_engine(url, **engine_kwargs)
 
     # SQLite 连接建立时开启 WAL 模式（大幅提升读写并发）和外键约束
     @event.listens_for(engine.sync_engine, "connect")

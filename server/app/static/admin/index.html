@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EzChat 管理员后台</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <!-- 登录视图 -->
+  <div id="login-view" class="login-wrap">
+    <div class="card login-card">
+      <h1>EzChat 管理后台</h1>
+      <p class="muted">私有部署 · AI 智能降噪与强提醒控制台</p>
+      <form id="login-form">
+        <label>管理员账号</label>
+        <input id="login-username" type="text" placeholder="admin" required />
+        <label>管理员密码</label>
+        <input id="login-password" type="password" placeholder="请输入密码" required />
+        <button type="submit" class="btn primary full">登录控制台</button>
+      </form>
+      <div id="login-error" class="alert error hidden"></div>
+    </div>
+  </div>
+
+  <!-- 主控制台视图 -->
+  <div id="app-view" class="hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <strong>EzChat 管理后台</strong>
+        <span id="admin-badge" class="badge info"></span>
+      </div>
+      <div class="topbar-right">
+        <button id="btn-refresh-all" class="btn ghost">刷新数据</button>
+        <button id="btn-logout" class="btn danger-outline">退出登录</button>
+      </div>
+    </header>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="ai-config">AI 引擎与测试</button>
+      <button class="tab" data-tab="users">用户与 AI 审批</button>
+      <button class="tab" data-tab="invites">邀请码管理</button>
+      <button class="tab" data-tab="logs">AI 评估日志</button>
+    </nav>
+
+    <main class="container">
+      <!-- Tab 1: AI 引擎配置与在线测试 -->
+      <section id="tab-ai-config" class="tab-panel">
+        <div class="grid-2">
+          <div class="card">
+            <h2>OpenAI 兼容接口配置</h2>
+            <form id="ai-config-form">
+              <label>接口地址（Base URL）</label>
+              <input id="cfg-base-url" type="url" placeholder="https://api.openai.com/v1" required />
+
+              <label>API Key <span id="cfg-key-hint" class="muted-inline"></span></label>
+              <input id="cfg-api-key" type="password" placeholder="留空表示保持原有已加密 Key 不变" />
+
+              <div class="row-inline">
+                <div class="grow">
+                  <label>当前模型</label>
+                  <input id="cfg-model" type="text" list="model-datalist" placeholder="点右侧拉取或手动输入模型名" />
+                  <datalist id="model-datalist"></datalist>
+                </div>
+                <button type="button" id="btn-fetch-models" class="btn secondary align-bottom">拉取模型列表</button>
+              </div>
+              <div id="model-select-wrap" class="hidden">
+                <label>快速从拉取结果中选择</label>
+                <select id="cfg-model-select"></select>
+              </div>
+
+              <div class="grid-2 compact">
+                <div>
+                  <label>推理强度（不支持时自动降级）</label>
+                  <select id="cfg-reasoning">
+                    <option value="none">关闭（默认）</option>
+                    <option value="low">低（low）</option>
+                    <option value="medium">中（medium）</option>
+                    <option value="high">高（high）</option>
+                  </select>
+                </div>
+                <div>
+                  <label>AI 异常/超时兜底等级</label>
+                  <select id="cfg-fallback">
+                    <option value="important">重要（标准推送，防漏急事）</option>
+                    <option value="normal">普通（静默）</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid-4 compact">
+                <div>
+                  <label>超时（秒）</label>
+                  <input id="cfg-timeout" type="number" min="3" max="60" />
+                </div>
+                <div>
+                  <label>碎消息防抖（秒）</label>
+                  <input id="cfg-debounce" type="number" min="0" max="30" />
+                </div>
+                <div>
+                  <label>最长等待（秒）</label>
+                  <input id="cfg-debounce-max" type="number" min="1" max="120" />
+                </div>
+                <div>
+                  <label>历史上下文（条）</label>
+                  <input id="cfg-context-count" type="number" min="0" max="50" />
+                </div>
+              </div>
+
+              <label>AI 重要度判断标准（Prompt，随时可改）</label>
+              <textarea id="cfg-system-prompt" rows="5"></textarea>
+
+              <label>不重要消息自动回复规则（Prompt）</label>
+              <textarea id="cfg-auto-reply-prompt" rows="4"></textarea>
+
+              <div class="actions">
+                <button type="submit" class="btn primary">保存 AI 配置</button>
+                <button type="button" id="btn-reset-prompts" class="btn ghost">恢复默认提示词</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>在线模拟测试框</h2>
+            <p class="muted">无需等亲友发消息，直接在这里模拟“多条碎消息 + 历史上下文”，当场看 AI 如何分级与自动回复。</p>
+            <form id="ai-test-form">
+              <label>可选历史上下文（每行一条）</label>
+              <textarea id="test-context" rows="3" placeholder="例如：&#10;明天早上9点一起去医院复查&#10;好的没问题"></textarea>
+
+              <label>模拟对方刚刚连发的新消息（每行一条）</label>
+              <textarea id="test-new-msgs" rows="3" required placeholder="例如：&#10;在吗&#10;我到医院门口了，挂号单忘带了急用！"></textarea>
+
+              <label>模拟接收方个人回复状态（选填）</label>
+              <input id="test-persona" type="text" placeholder="例如：正在开会，预计下午4点结束" />
+
+              <label class="checkbox-row">
+                <input id="test-enable-reply" type="checkbox" checked />
+                同时测试“不重要消息自动回复”
+              </label>
+
+              <button type="submit" id="btn-run-test" class="btn primary full">立即测试 AI 评估</button>
+            </form>
+
+            <div id="test-result" class="test-result hidden"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 2: 用户与 AI 权限审批 -->
+      <section id="tab-users" class="tab-panel hidden">
+        <div class="card">
+          <h2>用户管理与 AI 权限审批</h2>
+          <p class="muted">用户只有获管理员“同意”后，才能在客户端开启 AI 智能提醒与自动回复；忘记密码可直接点击“重置密码”。</p>
+          <div id="reset-pwd-banner" class="alert success hidden"></div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>账号 / 昵称</th>
+                  <th>注册邀请码</th>
+                  <th>AI 审批状态</th>
+                  <th>客户端开关</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="users-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 3: 邀请码管理 -->
+      <section id="tab-invites" class="tab-panel hidden">
+        <div class="card">
+          <h2>注册邀请码（可重复使用）</h2>
+          <form id="invite-create-form" class="row-inline">
+            <input id="invite-code-input" type="text" placeholder="输入新邀请码，如 FAMILY2026" required />
+            <input id="invite-note-input" type="text" class="grow" placeholder="备注（如：家里亲友专用）" />
+            <button type="submit" class="btn primary">新增邀请码</button>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>邀请码</th>
+                  <th>备注</th>
+                  <th>已注册人数</th>
+                  <th>状态</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="invites-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab 4: AI 评估日志 -->
+      <section id="tab-logs" class="tab-panel hidden">
+        <div class="card">
+          <h2>最近 AI 评估日志（最多 50 条）</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>用户ID</th>
+                  <th>模型 / 推理</th>
+                  <th>判定等级</th>
+                  <th>理由 / 自动回复</th>
+                  <th>耗时</th>
+                </tr>
+              </thead>
+              <tbody id="logs-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

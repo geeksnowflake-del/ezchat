@@ -16,6 +16,7 @@ def main() -> None:
     print("=" * 52)
     print(f"  {settings.app_name} 服务端正在启动...")
     print(f"  当前监听端口 : TCP {settings.app_port} ({scheme.upper()})")
+    print(f"  管理员后台   : {scheme}://127.0.0.1:{settings.app_port}/admin/")
     print(f"  接口测试文档 : {scheme}://127.0.0.1:{settings.app_port}/docs")
     if use_ssl:
         print(f"  SSL 证书文件 : {settings.ssl_certfile}")

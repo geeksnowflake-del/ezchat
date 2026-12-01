@@ -197,7 +197,7 @@ def test_websocket_multi_device_realtime_and_client_state(tmp_path: Path) -> Non
 
     asyncio.run(_setup())
 
-    app = create_app()
+    app = create_app(enable_lifespan=False)
 
     async def _override_get_db():
         async with test_session_factory() as session:

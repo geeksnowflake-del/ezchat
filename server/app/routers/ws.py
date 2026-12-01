@@ -18,6 +18,7 @@ from app.core.security import decode_access_token
 from app.models.user import User
 from app.schemas.message import SendMessageRequest
 from app.services import chat_service
+from app.services.notifier.dispatcher import notification_dispatcher
 from app.services.ws_manager import ws_manager
 
 router = APIRouter(tags=["WebSocket 实时网关"])
@@ -71,6 +72,10 @@ async def websocket_endpoint(
                 "data": {"user_id": user_id, "device_id": effective_device_id},
             }
         )
+
+        # 重连成功瞬间，自动补发断网期间暂存且未过期的高优提醒
+        async with session_factory() as db:
+            await notification_dispatcher.flush_pending_for_user(db, user_id)
 
         while True:
             try:
